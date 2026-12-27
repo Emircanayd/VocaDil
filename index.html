@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101b24">
+  <meta name="description" content="VocaDil — kişisel İngilizce kelime defterin ve çalışma alanın.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="VocaDil">
+  <meta name="color-scheme" content="dark light">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="./styles.css">
+  <title>VocaDil</title>
+</head>
+<body>
+  <div id="boot-splash" class="boot-splash" aria-label="VocaDil yükleniyor">
+    <div class="splash-content">
+      <div class="book-loader" aria-hidden="true">
+        <div class="book-shadow"></div>
+        <div class="book-cover"></div>
+        <div class="book-page page-left"></div>
+        <div class="book-page page-right"></div>
+        <div class="book-spine"></div>
+      </div>
+      <div class="splash-brand">VocaDil</div>
+      <div class="splash-caption">v0.2</div>
+      <div class="splash-credit">Developed by Emircan for Yaren <span>❤️</span></div>
+    </div>
+  </div>
+
+  <div id="app" class="app-shell" hidden>
+    <header class="topbar">
+      <div class="list-switch-wrap">
+        <button id="active-list-button" class="active-list-button" aria-label="Aktif kelime listesini seç">
+          <span id="active-list-icon" class="active-list-icon"></span>
+          <span id="active-list-name" class="active-list-name">VocaDil</span>
+          <span class="chevron"></span>
+        </button>
+      </div>
+      <button id="header-settings" class="icon-button" aria-label="Liste ayarları" title="Liste ayarları">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6Z"/><path d="m19.3 13.5 1.1.9-1.1 1.9-1.4-.4a7.8 7.8 0 0 1-1.4.8l-.3 1.5h-2.3l-.4-1.4a7.8 7.8 0 0 1-1.6 0l-.8 1.2-2.1-.9.2-1.5a7.8 7.8 0 0 1-1.1-1.2l-1.5.1-.7-2.2 1.3-.7a7.8 7.8 0 0 1 .1-1.6L6 8.9l1-2 1.5.3a7.8 7.8 0 0 1 1.3-.9l.1-1.5 2.3-.2.5 1.4a7.8 7.8 0 0 1 1.6.3l.9-1.2 2 1.1-.3 1.5a7.8 7.8 0 0 1 1 1.3l1.5.1.5 2.3-1.3.6a7.8 7.8 0 0 1-.3 1.5Z"/></svg>
+      </button>
+      <button id="header-search" class="icon-button" aria-label="Kelime ara" title="Kelime ara">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.3 4.3"/></svg>
+      </button>
+    </header>
+
+    <main id="main-content" class="main-content" tabindex="-1"></main>
+
+    <nav class="bottom-nav" aria-label="Ana gezinme">
+      <button class="nav-item active" data-tab="words" aria-label="Kelime defteri"><span class="nav-symbol" data-icon="book-open"></span><span class="nav-label">Defter</span></button>
+      <button class="nav-item" data-tab="practice" aria-label="Alıştırmalar"><span class="nav-symbol" data-icon="graduation-cap"></span><span class="nav-label">Alıştırma</span></button>
+      <button class="nav-item" data-tab="stats" aria-label="İstatistikler"><span class="nav-symbol" data-icon="chart-no-axes-combined"></span><span class="nav-label">İstatistik</span></button>
+      <button class="nav-item" data-tab="profile" aria-label="Profil"><span class="nav-symbol" data-icon="user-round"></span><span class="nav-label">Profil</span></button>
+    </nav>
+  </div>
+
+  <div id="modal-root"></div>
+  <div id="toast-root" class="toast-root" aria-live="polite"></div>
+  <div id="print-root" aria-hidden="true"></div>
+  <script src="./db.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
