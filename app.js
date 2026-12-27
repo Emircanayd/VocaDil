@@ -3,9 +3,22 @@
   const DB = window.KelimeDB;
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
-  const COLORS = ['#d2d4d8','#6f93a6','#ed777c','#e5bd58','#77af8b','#579ed1','#9d79bd','#d873a4','#e88966'];
-  const LIST_COLORS = ['#287da0','#b85e79','#548c75','#b18743','#7b6aa8','#647f98','#bc7958','#428f94','#73865d'];
-  const LIST_ICONS = ['book-open','notebook-tabs','graduation-cap','globe-2','target','brain','bookmark','languages','library','lightbulb','briefcase-business','heart'];
+  const COLORS = ['#d2d4d8','#6f93a6','#ed777c','#e5bd58','#77af8b','#579ed1','#9d79bd','#d873a4','#e88966','#4f8f9f','#4f9b91','#91a85d','#c28b55','#c56f61','#a66f91','#7d83bd','#71869b','#526d82'];
+  const LIST_COLORS = ['#287da0','#b85e79','#548c75','#b18743','#7b6aa8','#647f98','#bc7958','#428f94','#73865d','#386b86','#3f8b9b','#3f907a','#9b754f','#9c6475','#8067a4','#5f78a8','#688b9b','#6e8170'];
+  const LIST_ICON_OPTIONS = [
+    ['book-open','Kitap'],['notebook-tabs','Defter'],['graduation-cap','Eğitim'],['globe-2','Dünya'],['target','Hedef'],['brain','Hafıza'],
+    ['bookmark','İşaret'],['languages','Dil'],['library','Kütüphane'],['lightbulb','Fikir'],['briefcase-business','İş'],['heart','Favori'],
+    ['book-text','Okuma'],['folder-open','Klasör'],['file-text','Belge'],['clipboard-list','Liste'],['microscope','Bilim'],['atom','Keşif'],
+    ['message-circle','İfade'],['headphones','Dinleme'],['pen-line','Yazı'],['puzzle','Bulmaca'],['award','Başarı'],['compass','Yön']
+  ];
+  const LIST_ICONS = LIST_ICON_OPTIONS.map(([id])=>id);
+  const WORD_ICON_OPTIONS = [
+    ['bookmark','İşaret'],['book-open','Kitap'],['book-text','Okuma'],['notebook-tabs','Not'],['lightbulb','Fikir'],['target','Hedef'],
+    ['brain','Hafıza'],['globe-2','Dünya'],['languages','Dil'],['message-circle','İfade'],['headphones','Dinleme'],['pen-line','Yazı'],
+    ['star','Önemli'],['heart','Favori'],['compass','Yön'],['sparkles','Yeni'],['graduation-cap','Öğrenme'],['library','Arşiv']
+  ];
+  const WORD_ICONS = WORD_ICON_OPTIONS.map(([id])=>id);
+  const LEGACY_ICON_ALIASES = {'eng':'globe-2','025':'graduation-cap','020':'book-open','030':'book-open','📘':'book-open','📚':'library','📓':'notebook-tabs','📒':'notebook-tabs','📖':'book-open','📝':'pen-line','🎓':'graduation-cap','🌍':'globe-2','🎯':'target','🧠':'brain','🔖':'bookmark','💡':'lightbulb','❤️':'heart','🎧':'headphones','📁':'folder-open'};
   const TYPES = ['İsim','Fiil','Sıfat','Zarf','Zamir','Edat','Bağlaç','Ünlem','Kalıp ifade','Diğer'];
   const FILTERS = [
     ['all','Tümü'], ['new','Yeni'], ['hard','Zor'], ['learning','Öğreniyorum'], ['learned','Öğrendim'], ['starred','Favoriler'], ['hidden','Gizlenen']
@@ -17,7 +30,7 @@
   const state = {
     tab: 'words', collections: [], entries: [], logs: [], settings: {},
     activeCollectionId: 'default-collection', filter: 'all', search: '', searchOpen: false,
-    practice: null, calendarDate: new Date(), modal: null
+    practice: null, calendarDate: new Date(), modal: null, navTransition: null
   };
 
   const escapeHTML = (value='') => String(value).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -34,6 +47,21 @@
     'lightbulb':'<path d="M9 18h6M10 22h4"/><path d="M8 14a6 6 0 1 1 8 0c-.8.7-1 1.3-1 2H9c0-.7-.2-1.3-1-2Z"/>',
     'briefcase-business':'<rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18M10 12v2h4v-2"/>',
     'heart':'<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z"/>',
+    'book-text':'<path d="M12 7v14"/><path d="M3 18V5a2 2 0 0 1 2-2h3a4 4 0 0 1 4 4 4 4 0 0 1 4-4h3a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2h-4a3 3 0 0 0-3 2 3 3 0 0 0-3-2H5a2 2 0 0 1-2-2Z"/><path d="M7 8h2M7 12h2M15 8h2M15 12h2"/>',
+    'folder-open':'<path d="m3 7 2-3h5l2 3h7a2 2 0 0 1 2 2v1"/><path d="M3 9h18l-2 10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2L3 9Z"/>',
+    'folder':'<path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6Z"/>',
+    'file-text':'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h8"/>',
+    'clipboard-list':'<rect x="5" y="4" width="14" height="18" rx="2"/><path d="M9 4.5h6a1.5 1.5 0 0 0-3-1.5 1.5 1.5 0 0 0-3 1.5ZM9 10h6M9 14h6M9 18h4"/>',
+    'microscope':'<path d="m6 18 6-6 4 4-6 6H6Z"/><path d="m14 6 3-3 4 4-3 3M11 9l4 4M4 21h17M7 18v-3a5 5 0 0 1 5-5h1"/>',
+    'atom':'<circle cx="12" cy="12" r="2"/><ellipse cx="12" cy="12" rx="10" ry="4.5"/><ellipse cx="12" cy="12" rx="10" ry="4.5" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="4.5" transform="rotate(120 12 12)"/>',
+    'message-circle':'<path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8A8.5 8.5 0 0 1 8.7 3.9a8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5Z"/>',
+    'headphones':'<path d="M3 14v-3a9 9 0 0 1 18 0v3"/><rect x="2" y="13" width="5" height="8" rx="2"/><rect x="17" y="13" width="5" height="8" rx="2"/>',
+    'pen-line':'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L9 17l-4 1 1-4Z"/>',
+    'puzzle':'<path d="M19 13h-2a2 2 0 1 0-4 0v2h-2v-2a2 2 0 1 0-4 0H5v-3h2a2 2 0 1 0 0-4H5V4a2 2 0 0 1 2-2h3v2a2 2 0 1 0 4 0V2h3a2 2 0 0 1 2 2v3h-2a2 2 0 1 0 0 4h2v2Z"/><path d="M5 13v7a2 2 0 0 0 2 2h7v-2a2 2 0 1 0-4 0v2"/>',
+    'award':'<circle cx="12" cy="8" r="6"/><path d="m8.2 13.5-1.2 8 5-3 5 3-1.2-8"/><path d="m9.5 8 1.7 1.7L14.8 6"/>',
+    'star':'<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9L12 3Z"/>',
+    'compass':'<circle cx="12" cy="12" r="10"/><path d="m16.2 7.8-2.7 5.7-5.7 2.7 2.7-5.7 5.7-2.7Z"/>',
+    'map':'<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Z"/><path d="M9 3v15M15 6v15"/>',
     'book-marked':'<path d="M12 7v14"/><path d="M3 18V5a2 2 0 0 1 2-2h3a4 4 0 0 1 4 4 4 4 0 0 1 4-4h3a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2h-4a3 3 0 0 0-3 2 3 3 0 0 0-3-2H5a2 2 0 0 1-2-2Z"/>',
     'settings-2':'<path d="M20 7h-9M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/>',
     'search':'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
@@ -72,7 +100,8 @@
     'alert-circle':'<circle cx="12" cy="12" r="10"/><path d="M12 8v4m0 4h.01"/>'
   };
   function icon(name,size=24) { return `<svg class="ui-icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]||ICONS['book-open']}</svg>`; }
-  function collectionIcon(value,size=23) { return LIST_ICONS.includes(value) ? icon(value,size) : `<span class="collection-emoji">${escapeHTML(value||'📘')}</span>`; }
+  function collectionIcon(value,size=23) { const resolved=LIST_ICONS.includes(value)?value:(LEGACY_ICON_ALIASES[String(value||'')]||'book-open'); return icon(resolved,size); }
+  function wordIcon(value,size=21) { const resolved=WORD_ICONS.includes(value)?value:(LEGACY_ICON_ALIASES[String(value||'')]||'bookmark'); return icon(resolved,size); }
   function dateLabel(value) { return formatShortDate(value); }
   const activeCollection = () => state.collections.find(c => c.id === state.activeCollectionId) || state.collections[0];
   const listEntries = (collectionId = state.activeCollectionId) => state.entries.filter(e => e.collectionId === collectionId);
@@ -147,7 +176,7 @@
     } else {
       html += `<div class="muted-small" style="margin:2px 4px 10px">${list.length} kelime${list.length===1?'':' '} gösteriliyor</div><div class="word-list">${list.map(e => `
         <button class="word-row" data-action="word-detail" data-id="${e.id}">
-          <span class="word-color" style="--word-color:${escapeHTML(e.color||COLORS[0])};background:${escapeHTML(e.color||COLORS[0])}"></span>
+          <span class="word-mark" style="--word-color:${escapeHTML(e.color||COLORS[0])};color:${escapeHTML(e.color||COLORS[0])}">${wordIcon(e.wordIcon||'bookmark',21)}</span>
           <span class="word-content"><span class="word-en">${state.settings.hideWords?'••••••':escapeHTML(e.word)}</span><span class="word-tr">${state.settings.hideMeanings?'••••••':escapeHTML(e.meaning)}</span></span>
           ${e.type?`<span class="word-type">${escapeHTML(e.type.toLocaleLowerCase('tr-TR'))}</span>`:''}
         </button>`).join('')}</div>`;
@@ -240,19 +269,29 @@
     document.body.classList.remove('in-practice');
     updateHeader();
     const main = $('#main-content');
+    main.classList.remove('page-enter-forward','page-enter-back');
     if (state.tab === 'words') main.innerHTML = renderWords();
     else if (state.tab === 'practice') main.innerHTML = renderPractice();
     else if (state.tab === 'stats') main.innerHTML = renderStats();
     else main.innerHTML = renderProfile();
+    if (state.navTransition) {
+      void main.offsetWidth;
+      main.classList.add(state.navTransition === 'back' ? 'page-enter-back' : 'page-enter-forward');
+      state.navTransition = null;
+    }
     document.body.classList.toggle('light', state.settings.theme === 'light');
   }
 
   function colorPalette(selected) {
-    return `<div class="color-palette">${COLORS.map(c=>`<button type="button" class="color-option ${c===selected?'selected':''}" style="background:${c}" data-action="select-color" data-color="${c}" aria-label="Renk seç">${c===selected?'✓':''}</button>`).join('')}</div>`;
+    return `<div class="color-palette">${COLORS.map((c,i)=>`<button type="button" class="color-option ${c===selected?'selected':''}" style="background:${c}" data-action="select-color" data-color="${c}" aria-label="Kelime rengi ${i+1}" title="Kelime rengi ${i+1}">${c===selected?'✓':''}</button>`).join('')}</div>`;
+  }
+
+  function wordIconPalette(selected) {
+    return WORD_ICON_OPTIONS.map(([id,label])=>`<button type="button" class="word-icon-choice ${id===selected?'selected':''}" data-action="select-word-icon" data-icon="${id}" aria-label="${label}" title="${label}">${wordIcon(id,21)}<small>${label}</small></button>`).join('');
   }
 
   function openWordForm(entry=null) {
-    const e = entry || { word:'',meaning:'',example:'',color:COLORS[0],type:'',note:'',synonym:'',antonym:'' };
+    const e = entry || { word:'',meaning:'',example:'',color:COLORS[0],wordIcon:'bookmark',type:'',note:'',synonym:'',antonym:'' };
     const collections = state.collections.filter(c=>!c.archived);
     openModal(entry?'Kelimeyi Düzenle':'Kelime Ekle', `<form id="word-form" class="form-stack" data-id="${entry?.id||''}">
       <label><span class="field-label">Kelime Listesi</span><select class="select-field" name="collectionId">${collections.map(c=>`<option value="${c.id}" ${(entry?.collectionId||state.activeCollectionId)===c.id?'selected':''}>${escapeHTML(c.name)}</option>`).join('')}</select></label>
@@ -260,6 +299,7 @@
       <input class="field" name="meaning" placeholder="Karşılık" value="${escapeHTML(e.meaning)}" required maxlength="250">
       <input class="field" name="example" placeholder="Örnek" value="${escapeHTML(e.example||'')}" maxlength="500">
       <div><span class="field-label">Kelime Rengi</span><div id="word-color-picker">${colorPalette(e.color||COLORS[0])}</div><input type="hidden" name="color" value="${escapeHTML(e.color||COLORS[0])}"></div>
+      <div><span class="field-label">Kelime Simgesi</span><div id="word-icon-picker" class="word-icon-picker">${wordIconPalette(e.wordIcon||'bookmark')}</div><input type="hidden" name="wordIcon" value="${escapeHTML(e.wordIcon||'bookmark')}"></div>
       <label><span class="field-label">Kelime Türü</span><select class="select-field" name="type"><option value="">Kelime Türü</option>${TYPES.map(t=>`<option ${e.type===t?'selected':''}>${t}</option>`).join('')}</select></label>
       <input class="field" name="note" placeholder="Tanım / Notlar" value="${escapeHTML(e.note||'')}" maxlength="500">
       <input class="field" name="synonym" placeholder="Eş Anlamlı" value="${escapeHTML(e.synonym||'')}" maxlength="250">
@@ -271,7 +311,7 @@
   function openWordDetail(entry) {
     const rows = [ ['Karşılık',entry.meaning], ['Örnek',entry.example], ['Tanım / Notlar',entry.note], ['Eş Anlamlı',entry.synonym], ['Zıt Anlamlı',entry.antonym], ['Kelime Türü',entry.type] ].filter(([,v])=>v);
     openModal('Kelime Detayı', `<div class="form-stack">
-      <div style="display:flex;align-items:center;gap:12px"><span class="word-color" style="height:55px;border-radius:8px;background:${escapeHTML(entry.color||COLORS[0])}"></span><div style="flex:1"><div style="font-size:27px;font-weight:850">${escapeHTML(entry.word)}</div><div class="muted-small">${escapeHTML(entry.type||'Kelime')}</div></div><button class="secondary-button" style="min-height:40px;padding:8px 12px" data-action="speak" data-text="${escapeHTML(entry.word)}">🔊</button></div>
+      <div class="word-detail-heading"><span class="word-detail-mark" style="--word-color:${escapeHTML(entry.color||COLORS[0])};color:${escapeHTML(entry.color||COLORS[0])}">${wordIcon(entry.wordIcon||'bookmark',27)}</span><div style="flex:1;min-width:0"><div style="font-size:27px;font-weight:850;overflow-wrap:anywhere">${escapeHTML(entry.word)}</div><div class="muted-small">${escapeHTML(entry.type||'Kelime')}</div></div><button class="secondary-button" style="min-height:40px;padding:8px 12px" data-action="speak" data-text="${escapeHTML(entry.word)}">🔊</button></div>
       ${rows.map(([label,value])=>`<div class="panel"><div class="field-label">${label}</div><div>${escapeHTML(value)}</div></div>`).join('')}
       <div class="inline-row"><span class="muted-small">Öğrenme durumu</span><strong style="margin-left:auto">${statusLabel(entry.status)}</strong></div>
       <div class="button-row"><button class="secondary-button" data-action="edit-entry" data-id="${entry.id}">Düzenle</button><button class="secondary-button" data-action="toggle-star" data-id="${entry.id}">${entry.starred?'★ Favoriden çıkar':'☆ Favoriye ekle'}</button></div>
@@ -293,7 +333,7 @@
     const colorOptions = [...new Set([c.color || LIST_COLORS[0], ...LIST_COLORS])];
     openModal(collection?'Listeyi Düzenle':'Liste Oluştur', `<form id="collection-form" class="form-stack" data-id="${collection?.id||''}">
       <label><span class="field-label">Liste adı</span><input class="field" name="name" placeholder="Örn. Reading Passages" value="${escapeHTML(c.name)}" maxlength="60" required></label>
-      <div><span class="field-label">Liste simgesi</span><div class="list-icon-picker">${LIST_ICONS.map(i=>`<button type="button" class="list-icon-choice ${i===selectedIcon?'selected':''}" data-action="select-list-icon" data-icon="${i}" aria-label="${i}">${icon(i,23)}</button>`).join('')}</div><input type="hidden" name="icon" value="${selectedIcon}"></div>
+      <div><span class="field-label">Liste simgesi</span><div class="list-icon-picker">${LIST_ICON_OPTIONS.map(([i,label])=>`<button type="button" class="list-icon-choice ${i===selectedIcon?'selected':''}" data-action="select-list-icon" data-icon="${i}" aria-label="${label}" title="${label}">${icon(i,22)}<small>${label}</small></button>`).join('')}</div><input type="hidden" name="icon" value="${selectedIcon}"></div>
       <div><span class="field-label">Liste rengi</span><div class="list-color-picker">${colorOptions.map(color=>`<button type="button" class="list-color-choice ${color===(c.color||LIST_COLORS[0])?'selected':''}" style="--choice-color:${color}" data-action="select-list-color" data-color="${color}" aria-label="Renk seç">${color===(c.color||LIST_COLORS[0])?icon('check',18):''}</button>`).join('')}</div><input type="hidden" name="color" value="${escapeHTML(c.color||LIST_COLORS[0])}"></div>
       <button class="primary-button" type="submit">${collection?'Değişiklikleri Kaydet':'Liste Oluştur'}</button>
     </form>`,{sheet:true});
@@ -451,7 +491,7 @@
     if (!entry) { finishPractice(); return; }
     const modeLabel=p.mode==='cards'?'Kelime Kartları':'Çoktan Seçmeli';
     if (p.mode==='cards') {
-      main.innerHTML=`${practiceTop(p,p.words.length)}<div class="practice-workspace cards-workspace"><div class="practice-mode-label">${icon('layers-3',17)} ${modeLabel}</div><button class="flashcard ${p.revealed?'is-revealed':''}" data-action="reveal-card"><div class="flashcard-mark">${icon('book-open',27)}</div><div class="flashcard-word">${escapeHTML(entry.word)}</div>${p.revealed?`<div class="flashcard-rule"></div><div class="flashcard-meaning">${escapeHTML(entry.meaning)}</div>${entry.example?`<div class="flashcard-hint">${escapeHTML(entry.example)}</div>`:''}`:`<div class="flashcard-hint">Yanıtı görmek için karta dokun</div>`}</button><div class="practice-bottom">${p.revealed?`<div class="button-row"><button class="danger-button card-response" data-action="card-rate" data-rating="hard">${icon('rotate-ccw',20)} Tekrar Et</button><button class="primary-button card-response" data-action="card-rate" data-rating="easy">${icon('check',20)} Biliyorum</button></div>`:`<button class="primary-button reveal-button" data-action="reveal-card">Yanıtı Göster ${icon('arrow-right',18)}</button>`}</div><p class="repetition-note">Tekrar et dediğin kelimeler birkaç kart sonra yeniden karşına çıkar.</p></div>`;
+      main.innerHTML=`${practiceTop(p,p.words.length)}<div class="practice-workspace cards-workspace"><div class="practice-mode-label">${icon('layers-3',17)} ${modeLabel}</div><button class="flashcard ${p.revealed?'is-revealed':''}" data-action="reveal-card"><div class="flashcard-mark">${icon('book-open',27)}</div><div class="flashcard-word">${escapeHTML(entry.word)}</div>${p.revealed?`<div class="flashcard-rule"></div><div class="flashcard-meaning">${escapeHTML(entry.meaning)}</div>${entry.example?`<div class="flashcard-hint">${escapeHTML(entry.example)}</div>`:''}`:`<div class="flashcard-hint">Yanıtı görmek için karta dokun</div>`}</button><div class="practice-bottom">${p.revealed?`<div class="button-row"><button class="danger-button card-response" data-action="card-rate" data-rating="hard">${icon('rotate-ccw',20)} Tekrar Et</button><button class="primary-button card-response" data-action="card-rate" data-rating="easy">${icon('check',20)} Biliyorum</button></div>`:`<button class="primary-button reveal-button" data-action="reveal-card">Yanıtı Göster ${icon('arrow-right',18)}</button>`}</div></div>`;
     } else if (p.mode==='quiz') {
       const opts=p.currentOptions || makeChoices(entry,p.words);
       p.currentOptions=opts;
@@ -469,6 +509,19 @@
       choices.push(...extra.slice(0,4-choices.length));
     }
     return rand(choices.slice(0,4));
+  }
+
+  function openFinishPracticeConfirm() {
+    if (!state.practice || state.practice.finished) return;
+    openModal('Alıştırmayı bitir?', `<div class="finish-confirm">
+      <div class="finish-confirm-icon">${icon('check-circle',30)}</div>
+      <h3>Çalışmayı şimdi tamamlayalım mı?</h3>
+      <p>Şu ana kadar verdiğin cevaplar kaydedilecek ve alıştırma özetin gösterilecek.</p>
+      <div class="button-row finish-confirm-actions">
+        <button class="secondary-button" data-action="close-modal">Devam Et</button>
+        <button class="primary-button" data-action="confirm-finish-practice">Bitir ve Kaydet</button>
+      </div>
+    </div>`, {sheet:true});
   }
 
   async function finishPractice() {
@@ -493,7 +546,7 @@
   }
 
   function openAbout() {
-    openModal('Uygulama Hakkında', `<div class="about-panel"><img src="./icons/icon-192.png" alt="VocaDil" class="about-icon"><h2>VocaDil</h2><p class="about-credit">Developed by Emircan for Yaren <span>❤️</span></p><div class="about-version">v0.2</div></div>`,{sheet:true});
+    openModal('Uygulama Hakkında', `<div class="about-panel"><img src="./icons/icon-192.png" alt="VocaDil" class="about-icon"><h2>VocaDil</h2><p class="about-credit">Developed by Emircan for Yaren <span>❤️</span></p><div class="about-version">v0.3</div></div>`,{sheet:true});
   }
 
   async function downloadBlob(blob, filename) {
@@ -535,7 +588,7 @@
     const n = Number(value);
     if (!Number.isFinite(n)) return fallback;
     // Android backup stores the selected palette index (0-8), not an ARGB integer.
-    if (Number.isInteger(n) && n >= 0 && n < palette.length) return palette[n];
+    if (Number.isInteger(n) && n >= 0 && n < 9) return palette[n];
     return `#${(n >>> 0).toString(16).slice(-6).padStart(6,'0')}`;
   }
 
@@ -576,6 +629,7 @@
         meaning: String(e.meaning || ''),
         note: String(e.note || ''),
         color: originalAndroidColor(e.color, COLORS[0], COLORS),
+        wordIcon: 'bookmark',
         type,
         originalTypeCode: typeof originalType === 'number' ? originalType : undefined,
         example: String(e.example || ''),
@@ -627,7 +681,7 @@
       if(!word?.trim() || !meaning?.trim()){skipped++;continue;}
       const duplicate=state.entries.some(e=>e.collectionId===state.activeCollectionId && e.word.trim().toLocaleLowerCase('en')===word.trim().toLocaleLowerCase('en'));
       if(duplicate){skipped++;continue;}
-      await DB.put('entries',{id:DB.id(),collectionId:state.activeCollectionId,word:word.trim(),meaning:meaning.trim(),example:example.trim(),note:note.trim(),synonym:synonym.trim(),antonym:antonym.trim(),type:type.trim(),color:COLORS[0],status:'new',score:0,starred:false,hidden:false,createdAt:Date.now(),updatedAt:Date.now(),correctCount:0,wrongCount:0}); added++;
+      await DB.put('entries',{id:DB.id(),collectionId:state.activeCollectionId,word:word.trim(),meaning:meaning.trim(),example:example.trim(),note:note.trim(),synonym:synonym.trim(),antonym:antonym.trim(),type:type.trim(),color:COLORS[0],wordIcon:'bookmark',status:'new',score:0,starred:false,hidden:false,createdAt:Date.now(),updatedAt:Date.now(),correctCount:0,wrongCount:0}); added++;
     }
     await refreshData(); toast(`${added} kelime eklendi${skipped?`, ${skipped} satır atlandı`:''}.`);
   }
@@ -646,6 +700,7 @@
       case 'toggle-hidden': { const e=state.entries.find(x=>x.id===id);if(e){e.hidden=!e.hidden;await DB.put('entries',e);closeModal();await refreshData();toast(e.hidden?'Kelime gizlendi.':'Kelime yeniden görünür.');}break; }
       case 'set-status': { const e=state.entries.find(x=>x.id===id); if(e){e.status=el.dataset.status; e.updatedAt=Date.now();await DB.put('entries',e);closeModal();await refreshData();toast('Öğrenme durumu güncellendi.');} break; }
       case 'select-color': { const form=$('#word-form'); if(form){form.elements.color.value=el.dataset.color;$('#word-color-picker').innerHTML=colorPalette(el.dataset.color);} break; }
+      case 'select-word-icon': { const form=$('#word-form');if(form){form.elements.wordIcon.value=el.dataset.icon;$$('.word-icon-choice',form).forEach(b=>b.classList.toggle('selected',b===el));}break;}
       case 'choose-collection': state.activeCollectionId=id; state.settings.activeCollectionId=id; await DB.saveSettings({activeCollectionId:id}); state.filter='all'; state.search=''; closeModal(); await refreshData(); break;
       case 'add-collection': openCollectionForm(); break;
       case 'manage-collections': openManageCollections(); break;
@@ -677,10 +732,11 @@
       case 'about': openAbout(); break;
 
       case 'start-practice': await startPractice(el.dataset.mode); break;
-      case 'finish-early': if(confirm('Alıştırmayı şimdi bitirip sonuçları kaydetmek istiyor musun?')) await finishPractice(); break;
+      case 'finish-early': openFinishPracticeConfirm(); break;
+      case 'confirm-finish-practice': closeModal(); await finishPractice(); break;
       case 'practice-info': openModal('Alıştırma Bilgisi','<p class="muted-small">Alıştırma sırasında verdiğin cevaplar kelimelerin öğrenme durumunu günceller. Oturum tamamlandığında sonuç özeti gösterilir.</p>'); break;
       case 'reveal-card': if(state.practice){state.practice.revealed=true;renderPracticeSession();if(state.settings.autoSpeak)speak(state.practice.words[state.practice.index].word);} break;
-      case 'card-rate': {const p=state.practice,e=p?.words[p.index];if(e){if(el.dataset.rating==='hard'){const repeats=(p.repeatCounts[e.id]||0)+1;p.repeatCounts[e.id]=repeats;if(repeats>=3){p.wrong++;await updateEntryStatus(e,'hard',false);p.words=p.words.filter((item,index)=>index<=p.index||item.id!==e.id);toast('Bu kelimeyi daha sonra yeniden çalışabilirsin.');}else{const insertAt=Math.min(p.index+3,p.words.length);p.words.splice(insertAt,0,e);toast('Bu kelime birkaç kart sonra tekrar gelecek.');}}else{p.correct++;await updateEntryStatus(e,null,true);p.words=p.words.filter((item,index)=>index<=p.index||item.id!==e.id);}await nextPracticeCard();}break;}
+      case 'card-rate': {const p=state.practice,e=p?.words[p.index];if(e){if(el.dataset.rating==='hard'){const repeats=(p.repeatCounts[e.id]||0)+1;p.repeatCounts[e.id]=repeats;if(repeats>=3){p.wrong++;await updateEntryStatus(e,'hard',false);p.words=p.words.filter((item,index)=>index<=p.index||item.id!==e.id);}else{const insertAt=Math.min(p.index+3,p.words.length);p.words.splice(insertAt,0,e);}}else{p.correct++;await updateEntryStatus(e,null,true);p.words=p.words.filter((item,index)=>index<=p.index||item.id!==e.id);}await nextPracticeCard();}break;}
       case 'speak-current': {const p=state.practice;const e=p?.words[p.index];if(e)speak(e.word);break;}
       case 'quiz-answer': {const p=state.practice;if(!p||p.answered)break;const e=p.words[p.index];const value=el.dataset.answer;p.selected=value;p.answered=true;if(value===e.meaning){p.correct++;await updateEntryStatus(e,null,true);}else{p.wrong++;await updateEntryStatus(e,'hard',false);}renderPracticeSession();break;}
       case 'quiz-next': await nextPracticeCard(); break;
@@ -702,7 +758,7 @@
     if (event.target.closest('#header-settings')) {openListSettings();return;}
     if (event.target.closest('#header-search')) {state.searchOpen=!state.searchOpen;if(!state.searchOpen)state.search='';render();$('#word-search')?.focus();return;}
     const nav=event.target.closest('[data-tab]');
-    if(nav){state.tab=nav.dataset.tab;state.practice=null;render();return;}
+    if(nav){const order={words:0,practice:1,stats:2,profile:3};const previous=state.tab;state.tab=nav.dataset.tab;state.navTransition=(order[state.tab]??0)<(order[previous]??0)?'back':'forward';state.practice=null;render();return;}
   });
 
   document.addEventListener('input', (event) => {
@@ -719,7 +775,7 @@
         const duplicate=state.entries.find(e=>e.collectionId===collectionId && e.word.toLocaleLowerCase('en')===word.toLocaleLowerCase('en') && e.id!==editingId);
         if(duplicate){toast('Bu kelime seçilen listede zaten bulunuyor.');return;}
         const old=editingId?state.entries.find(e=>e.id===editingId):null;
-        const entry={...(old||{}),id:editingId||DB.id(),collectionId,word,meaning,example:String(fd.get('example')||'').trim(),color:String(fd.get('color')||COLORS[0]),type:String(fd.get('type')||''),note:String(fd.get('note')||'').trim(),synonym:String(fd.get('synonym')||'').trim(),antonym:String(fd.get('antonym')||'').trim(),hidden:old?.hidden||false,starred:old?.starred||false,score:old?.score||0,status:old?.status||'new',createdAt:old?.createdAt||Date.now(),updatedAt:Date.now(),correctCount:old?.correctCount||0,wrongCount:old?.wrongCount||0};
+        const entry={...(old||{}),id:editingId||DB.id(),collectionId,word,meaning,example:String(fd.get('example')||'').trim(),color:String(fd.get('color')||COLORS[0]),wordIcon:String(fd.get('wordIcon')||old?.wordIcon||'bookmark'),type:String(fd.get('type')||''),note:String(fd.get('note')||'').trim(),synonym:String(fd.get('synonym')||'').trim(),antonym:String(fd.get('antonym')||'').trim(),hidden:old?.hidden||false,starred:old?.starred||false,score:old?.score||0,status:old?.status||'new',createdAt:old?.createdAt||Date.now(),updatedAt:Date.now(),correctCount:old?.correctCount||0,wrongCount:old?.wrongCount||0};
         await DB.put('entries',entry);state.activeCollectionId=collectionId;closeModal();await refreshData();toast(editingId?'Kelime güncellendi.':'Kelime kaydedildi.');
       }
       if(form.id==='collection-form') {

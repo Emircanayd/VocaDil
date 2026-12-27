@@ -1,41 +1,58 @@
-# VocaDil — temiz GitHub Pages kurulumu
+# VocaDil v0.3 — güncelleme kurulumu
 
-## Repo adı ve dosya paketi
+Bu paket, mevcut `Emircanayd/VocaDil` GitHub deposundaki v0.2 uygulamasını v0.3'e güncellemek içindir. Yeni repo oluşturmayın ve Pages ayarlarını değiştirmeyin.
 
-Önerilen GitHub repo adı: `vocadil` (tamamı küçük harf). Bu ZIP'in içeriğini bir klasörün içine yeniden koymadan, doğrudan depo köküne aktarın.
+## Güncellemeden önce
 
-## İlk kurulum — bir defa yapılacak
+1. Uygulamada kişisel kelimeler eklediyseniz **Profil → Yedekle ve Geri Yükle → Yedek Oluştur** ile JSON yedeği alın.
+2. Bilgisayarda GitHub Desktop'ın kullandığı yerel `VocaDil` repo klasörünü bulun.
+3. Bu klasördeki `.git` klasörünü silmeyin. Paket zaten `.git` içermez.
 
-1. GitHub'da **New repository** ile `vocadil` adında yeni bir repo oluşturun. Public seçin. README, .gitignore veya lisans dosyasını GitHub'ın otomatik eklemesini seçmeyin; bu ZIP'te zaten README vardır.
-2. GitHub Desktop'tan yeni `vocadil` reposunu **Clone** edin.
-3. Bu ZIP'in içindeki tüm dosya ve klasörleri clone edilen yerel `vocadil` klasörüne kopyalayın. `.github` gizli klasörünün de kopyalandığını kontrol edin.
-4. GitHub Desktop'ta değişiklikleri gözden geçirin. Summary: `VocaDil v0.2 initial release` yazın. **Commit to main** ardından **Push origin** yapın.
-5. GitHub web sitesinde repo → **Settings → Pages → Build and deployment → Source** alanından **GitHub Actions** seçin. **Deploy from a branch seçmeyin.**
-6. **Actions** sekmesine gidin ve `VocaDil PWA Yayınla` workflow'unun çalışmasını kontrol edin. `deploy` işi yeşil tik aldıktan sonra Settings → Pages bölümündeki **Visit site** bağlantısını açın.
+## v0.3 dosyalarını uygulama
 
-Workflow, Compass PWA'da çalıştığı doğrulanan aynı yayınlama yöntemini kullanır: `actions/checkout@v4` → `actions/configure-pages@v5` → `actions/upload-pages-artifact@v3` → `actions/deploy-pages@v4`. `enablement: true` parametresi özellikle kullanılmaz.
+1. ZIP'i geçici bir klasöre çıkartın.
+2. ZIP içindeki tüm dosya ve klasörleri (ör. `app.js`, `index.html`, `styles.css`, `sw.js`, `data`, `icons`, `.github`) yerel `VocaDil` repo klasörünün köküne kopyalayın.
+3. Windows'un aynı adlı dosyaların üzerine yazma sorusunu onaylayın. `.git` klasörüne dokunmayın.
+4. `.github/workflows/deploy-pwa.yml` dosyasının yerinde kaldığını ve `cp -R data _site/data` satırını içerdiğini doğrulayın.
+5. GitHub Desktop → **Changes** bölümünde değişen dosyaları kontrol edin. Özellikle `.git` klasörünün değişiklik olarak görünmemesi gerekir.
+6. Summary alanına `VocaDil v0.3 - practice UI and visual polish` yazın ve **Commit to main** butonuna basın.
+7. **Push origin** yapın.
 
-## iPhone 12 ve iPad'e ekleme
+## Yayınlama kontrolü
 
-1. Yayınlanan HTTPS bağlantısını Safari ile açın.
-2. İlk yüklemenin tamamlanmasını bekleyin.
-3. Paylaş → Ana Ekrana Ekle → Ekle.
-4. Ana ekrandaki VocaDil simgesinden açın. iPhone ve iPad ekran ölçülerine göre uyarlanabilir arayüz kullanılır.
+1. GitHub → `Emircanayd/VocaDil` → **Actions** bölümünü açın.
+2. `VocaDil PWA Yayınla` çalışmasının `deploy` adımının yeşil tik aldığını doğrulayın.
+3. Yayın adresi: `https://emircanayd.github.io/VocaDil/`.
+4. iPhone veya iPad'de uygulamayı tamamen kapatıp yeniden açın. `sw.js` önbellek anahtarı `vocadil-shell-v0.3-seed2` olarak güncellendiği için yeni uygulama dosyaları eski önbellekten ayrılır.
 
-## Güncellemeler — sonraki her sürümde
+## v0.3'teki değişiklikler
 
-1. Bilgisayardaki `vocadil` repo klasöründe yalnızca güncellenen proje dosyalarını değiştirin. `.git` ve `.github/workflows/deploy-pwa.yml` klasörlerini silmeyin.
-2. GitHub Desktop → Changes bölümünde değişiklikleri inceleyin.
-3. Anlamlı bir Summary yazın (ör. `Improve list editor and PDF layout`).
-4. **Commit to main → Push origin** yapın.
-5. GitHub Actions otomatik başlar. `VocaDil PWA Yayınla` → `deploy` yeşil tik aldığında yeni sürüm Pages sitesine dağıtılmıştır.
-6. iPhone/iPad'de uygulama önbellekten eski görünürse uygulamayı tamamen kapatıp yeniden açın; gerekirse Safari'de sayfayı yenileyin. Kullanıcı kelimeleri IndexedDB'de kalır; uygulama kodu güncellemesi kelime veritabanını silmez.
+- Alıştırma bitirme onayı artık tarayıcının standart confirm kutusu yerine VocaDil tasarımına uygun uygulama içi alt paneldir. **Devam Et** oturuma geri döner; **Bitir ve Kaydet** sonucu kaydeder.
+- Kelime Kartları'nda **Tekrar Et** seçildiğinde kelime birkaç kart sonra yeniden sıraya girer. Bu işlem için toast/bildirim gösterilmez; üst üste mesajlar ekranı kaplamaz. Aynı kelimeye arka arkaya üçüncü kez tekrar denildiğinde o oturumda zor olarak işaretlenir.
+- Açılış ekranındaki halka çizgileri kaldırıldı; mevcut mavi-yeşil arka planda yavaş ve düşük yoğunluklu LED ışık dalgaları bulunur.
+- Aktif kelime listesi adı iPhone gibi dar ekranlarda üç nokta ile kesilmez; gerekirse satır kırarak tam gösterilir.
+- Liste ayarları düğmesinde daha anlaşılır, standart dişli simgesi kullanılır.
+- Ana ekran ve alıştırma alanında hafif geçiş/etkileşim animasyonları iyileştirildi.
+- Service Worker cache adı `vocadil-shell-v0.3-seed2` olarak güncellendi.
 
 ## Verileri koruma
 
-Veriler cihazın Safari/ana ekran web uygulaması deposundaki IndexedDB'de tutulur. Düzenli olarak Profil → Yedekle ve Geri Yükle → Yedek Oluştur ile JSON yedeği alın. Uygulama sitesinin verilerini veya Safari geçmiş/site verilerini temizlemeyin; bu işlem kelimeleri silebilir.
+Kelime listeleri ve öğrenme kayıtları tarayıcının IndexedDB veritabanında saklanır. Bu güncelleme IndexedDB veritabanını silmez, sıfırlamaz veya başlangıç yedeğini yeniden içe aktarmaya zorlamaz. Başlangıç yedeği aktarım işareti aynı bırakılmıştır; böylece 3.242 kelime yeniden eklenmez. Safari/site verilerini silmek kişisel kelimeleri silebilir; düzenli yedek alın.
 
+## Sonraki sürümlerde güncelleme yöntemi
 
-## Eski kelime yedeği
+1. Yeni sürüm ZIP'ini geçici klasöre çıkarın.
+2. ZIP içeriğini mevcut yerel `VocaDil` repo klasörünün köküne kopyalayın; `.git` klasörünü koruyun.
+3. GitHub Desktop'ta değişiklikleri inceleyin.
+4. **Commit to main → Push origin** yapın.
+5. GitHub Actions'ta `VocaDil PWA Yayınla` işinin başarılı olduğunu doğrulayın.
 
-İlk açılışta internet bağlantısı açık olmalıdır. Uygulama `data/vocadil-initial-backup.json` içindeki Android yedeğini bir defa yerel veritabanına aktarır: 33 liste, 3.242 kelime ve 229 çalışma kaydı. Mevcut cihaz verileri silinmez; aynı liste adı ve aynı kelime/karşılık zaten varsa kopya oluşturulmaz. İki eski arşiv listesi arşivli kalır. Aktarım bitince normal çevrimdışı kullanım mümkündür.
+Pages kaynağı daima **GitHub Actions** kalır. **Deploy from a branch** yöntemine geçmeyin; workflow dosyasını silmeyin veya değiştirmeyin. Workflow, Compass'ta başarıyla kullanılan `configure-pages@v5` → `upload-pages-artifact@v3` → `deploy-pages@v4` akışını korur; `enablement: true` kullanmaz.
+
+## Ek görsel iyileştirmeler
+
+- Liste simgesi kataloğu 24 modern SVG simgeye çıkarıldı; liste düzenleme ekranında simgeler kısa Türkçe adlarıyla gösterilir.
+- Kelime ekleme/düzenleme formuna 18 seçenekli kelime simgesi alanı eklendi. Eski kayıtlar otomatik olarak yer imi simgesiyle görünür; kelime verileri silinmez.
+- Kelime ve liste renk paletleri genişletildi. Eski Android yedek renk indeksleri aynı renkleri korur.
+- Ana sekmeler arasında Apple arayüzlerine benzer, kısa ve yönlü sayfa geçişleri; liste menülerinde yumuşak panel ve satır animasyonları eklendi.
+- Service Worker cache anahtarı son v0.3 görsel güncellemesi için `vocadil-shell-v0.3-seed2` olarak artırıldı.

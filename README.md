@@ -1,4 +1,4 @@
-# VocaDil — iPhone ve iPad PWA
+# VocaDil v0.3 — iPhone ve iPad PWA
 
 VocaDil, kişisel İngilizce kelime listelerini kaydetmek, tekrar etmek ve ilerlemeyi takip etmek için hazırlanmış çevrimdışı odaklı bir web uygulamasıdır. iPhone ve iPad'de Safari üzerinden açılıp Ana Ekran'a eklenebilir.
 
@@ -12,12 +12,20 @@ GitHub deposunda **Settings → Pages → Build and deployment → Source → Gi
 
 - Birden fazla kelime listesi, her liste için değiştirilebilir simge ve renk.
 - Kelime ekleme, düzenleme, arama, filtreleme ve liste yönetimi.
-- Kelime kartları: “Tekrar Et” seçilen kelime birkaç kart sonra yeniden gösterilir; arka arkaya üç başarısız tekrar sonrasında zor olarak işaretlenir.
+- Kelime kartları: “Tekrar Et” seçilen kelime birkaç kart sonra yeniden gösterilir; tekrar durumunu bildiren üst üste toast mesajları gösterilmez. Arka arkaya üç başarısız tekrar sonrasında kelime zor olarak işaretlenir.
 - Dört seçenekli çoktan seçmeli quiz.
 - Öğrenme istatistikleri, günlük seri ve çalışma takvimi.
 - Liste paylaşımı, PDF yazdırma/PDF'ye kaydetme, CSV dışa aktarma, kelimeleri başka listeye taşıma, arşivleme ve istatistikleri sıfırlama.
 - JSON yedekleme ve geri yükleme.
 - Service Worker ile çevrimdışı uygulama kabuğu.
+
+## v0.3 arayüz güncellemeleri
+
+- Alıştırmayı bitirme onayı tarayıcı uyarısı yerine uygulama içi alt panel olarak gösterilir.
+- Tekrar kartı bildirimleri kaldırılmıştır; kart akışı kesintisiz kalır.
+- Açılış ekranında halka çizgileri yerine yavaş hareket eden, düşük yoğunluklu LED ışık alanları kullanılır.
+- Aktif liste adı artık dar ekranlarda üç nokta ile kesilmez; gerektiğinde iki satıra sarılır.
+- Liste ayarları için standart dişli simgesi ve daha yumuşak etkileşim animasyonları kullanılır.
 
 ## Yerel veriler ve eski VocaDil öncesi sürümden geçiş
 
@@ -37,3 +45,12 @@ Kelime kayıtları IndexedDB'de saklanır. Eski Kelime Defterim PWA ile aynı In
 `data/vocadil-initial-backup.json` dosyası kullanıcının Android uygulamasından alınmış başlangıç yedeğidir. İlk çevrimiçi açılışta VocaDil bu yedekteki 33 listeyi, 3.242 kelimeyi ve 229 çalışma kaydını IndexedDB'ye bir defaya mahsus aktarır. İki arşivlenmiş liste arşivli kalır; diğer listeler kullanılabilir durumdadır. En son aktif liste olarak Reading Passages 16 seçilir.
 
 Aktarım mevcut yerel kayıtları silmez. Aynı isimde bir liste varsa o listeye eksik kelimeleri ekler; aynı kelime ve karşılık zaten mevcutsa yinelenen kayıt eklemez. Başlangıç aktarımı bir kez tamamlandığında tekrar çalışmaz.
+
+
+## v0.3 son görsel iyileştirmeleri
+
+- Liste simgesi seçenekleri 24 farklı çizgi simgesine çıkarıldı; eski emoji/legacy simgeler modern SVG karşılıklarına dönüştürülür.
+- Kelime kayıtlarına özel simge seçimi eklendi; eski kelimeler varsayılan yer imi simgesiyle görünür.
+- Liste ve kelime renk paletleri genişletildi. Android yedeğinin eski renk indeksleri aynı kalacak şekilde ilk dokuz renk korundu.
+- Defter, alıştırma, istatistik ve profil sayfaları arasında yönlü, yumuşak geçiş animasyonları; alt menü ve liste panellerine hafif giriş hareketleri eklendi.
+- Liste işlem panelindeki simge kutusu kare, sabit ölçülü ve daha dengeli hale getirildi.
