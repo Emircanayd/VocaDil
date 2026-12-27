@@ -269,14 +269,21 @@
     document.body.classList.remove('in-practice');
     updateHeader();
     const main = $('#main-content');
-    main.classList.remove('page-enter-forward','page-enter-back');
     if (state.tab === 'words') main.innerHTML = renderWords();
     else if (state.tab === 'practice') main.innerHTML = renderPractice();
     else if (state.tab === 'stats') main.innerHTML = renderStats();
     else main.innerHTML = renderProfile();
     if (state.navTransition) {
-      void main.offsetWidth;
-      main.classList.add(state.navTransition === 'back' ? 'page-enter-back' : 'page-enter-forward');
+      // Opacity-only crossfade keeps the page physically still and avoids blur/transform compositing jitter.
+      const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      if (!reduceMotion && typeof main.animate === 'function') {
+        main.getAnimations?.().forEach(animation => animation.cancel());
+        main.animate([{ opacity: .90 }, { opacity: 1 }], {
+          duration: 250,
+          easing: 'cubic-bezier(.22,1,.36,1)',
+          fill: 'both'
+        });
+      }
       state.navTransition = null;
     }
     document.body.classList.toggle('light', state.settings.theme === 'light');
@@ -546,7 +553,7 @@
   }
 
   function openAbout() {
-    openModal('Uygulama Hakkında', `<div class="about-panel"><img src="./icons/icon-192.png" alt="VocaDil" class="about-icon"><h2>VocaDil</h2><p class="about-credit">Developed by Emircan for Yaren <span>❤️</span></p><div class="about-version">v0.3</div></div>`,{sheet:true});
+    openModal('Uygulama Hakkında', `<div class="about-panel"><img src="./icons/icon-192.png" alt="VocaDil" class="about-icon"><h2>VocaDil</h2><p class="about-credit">Developed by Emircan for Yaren <span>❤️</span></p><div class="about-version">v0.3.1</div></div>`,{sheet:true});
   }
 
   async function downloadBlob(blob, filename) {
@@ -811,7 +818,7 @@
   const bootStartedAt = (typeof performance !== 'undefined' ? performance.now() : Date.now());
   async function hideBootSplash() {
     const elapsed=(typeof performance !== 'undefined' ? performance.now() : Date.now())-bootStartedAt;
-    await new Promise(resolve=>setTimeout(resolve,Math.max(0,1050-elapsed)));
+    await new Promise(resolve=>setTimeout(resolve,Math.max(0,1550-elapsed)));
     $('#app').hidden=false;
     const splash=$('#boot-splash');
     if(splash){splash.classList.add('is-leaving');setTimeout(()=>splash.remove(),420);}

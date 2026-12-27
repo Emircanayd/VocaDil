@@ -1,4 +1,4 @@
-# VocaDil v0.3 — iPhone ve iPad PWA
+# VocaDil v0.3.1 — iPhone ve iPad PWA
 
 VocaDil, kişisel İngilizce kelime listelerini kaydetmek, tekrar etmek ve ilerlemeyi takip etmek için hazırlanmış çevrimdışı odaklı bir web uygulamasıdır. iPhone ve iPad'de Safari üzerinden açılıp Ana Ekran'a eklenebilir.
 
@@ -54,3 +54,13 @@ Aktarım mevcut yerel kayıtları silmez. Aynı isimde bir liste varsa o listeye
 - Liste ve kelime renk paletleri genişletildi. Android yedeğinin eski renk indeksleri aynı kalacak şekilde ilk dokuz renk korundu.
 - Defter, alıştırma, istatistik ve profil sayfaları arasında yönlü, yumuşak geçiş animasyonları; alt menü ve liste panellerine hafif giriş hareketleri eklendi.
 - Liste işlem panelindeki simge kutusu kare, sabit ölçülü ve daha dengeli hale getirildi.
+
+
+## v0.3.1 — yumuşak geçişler ve sinematik ışık
+
+- Ana sekme geçişleri artık yalnızca opacity cross-fade kullanır; yatay kayma, blur filtresi ve zorunlu layout reflow kaldırıldı.
+- Alt gezinme seçimi dikey konum değiştirmez; durum geçişleri daha sakin ve sabittir.
+- Uygulama arka planında düşük yoğunluklu, yavaş akan mavi/teal ışık alanları bulunur.
+- Açılış ekranındaki ışık katmanları daha görünür, geniş ve sinematik aurora/LED akışları olarak yeniden düzenlendi.
+- Animasyonlar yalnızca transform ve opacity ile çalışır; geniş blur filtreleri kullanılmaz.
+- Açılışın minimum görünme süresi 1,55 saniyeye çıkarıldı ki ışık hareketi fark edilebilsin.
