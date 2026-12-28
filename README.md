@@ -1,4 +1,4 @@
-# VocaDil v1.0 — iPhone ve iPad PWA
+# VocaDil v1.1 — iPhone ve iPad PWA
 
 VocaDil, kişisel İngilizce kelime listelerini kaydetmek, tekrar etmek ve öğrenme ilerlemesini takip etmek için hazırlanmış çevrimdışı odaklı bir web uygulamasıdır. iPhone ve iPad'de Safari üzerinden açılıp Ana Ekran'a eklenebilir.
 
@@ -24,18 +24,18 @@ Proje, GitHub Actions + GitHub Pages akışını kullanır. `.github/workflows/d
 - Liste ayarları düğmesindeki simge, gönderilen örneğe benzer 10 dişli bir çark siluetiyle değiştirildi.
 - Alıştırmalar sayfasındaki `VOCADIL · STUDY` üst etiketi kaldırıldı.
 - Çok büyük kelime listelerinde ilk satırlar hızlıca gösterilir; sonraki satırlar kullanıcı alta yaklaşmadan 160 satırlık gruplar halinde önceden eklenir. Böylece özellikle 2.207 kelimelik İngilizce listesinde ilk açılış ve kaydırma yükü azaltılır.
-- Bu arayüz ve performans iyileştirmeleri v1.0 paketinde korunur; kullanıcıya görünen sürüm `v1.0` olarak kalır.
+- Bu arayüz ve performans iyileştirmeleri v1.1 paketinde korunur; kullanıcıya görünen sürüm `v1.1` olarak kalır.
 
 ## Verilerin korunması
 
-Kelime kayıtları `kelime-defterim-pwa` adlı mevcut IndexedDB veritabanında saklanır. Bu v1.0 paketi veritabanını silmez veya yeniden oluşturmaz. `data/vocadil-initial-backup.json` başlangıç yedeği aynı kalır. Bir kez tamamlanmış aktarım yeniden çalıştırılmaz; temiz kurulumda aynı-liste birebir tekrarlar birleştirilerek içe alınır. Böylece kişisel kelime listeleri ve çalışma geçmişi korunur. Yine de güncellemeden önce uygulamadaki **Profil → Yedekle ve Geri Yükle → Yedek Oluştur** seçeneğiyle JSON yedeği alınması önerilir.
+Kelime kayıtları `kelime-defterim-pwa` adlı mevcut IndexedDB veritabanında saklanır. Bu v1.1 paketi veritabanını silmez veya yeniden oluşturmaz. `data/vocadil-initial-backup.json` başlangıç yedeği aynı kalır. Bir kez tamamlanmış aktarım yeniden çalıştırılmaz; temiz kurulumda aynı-liste birebir tekrarlar birleştirilerek içe alınır. Böylece kişisel kelime listeleri ve çalışma geçmişi korunur. Yine de güncellemeden önce uygulamadaki **Profil → Yedekle ve Geri Yükle → Yedek Oluştur** seçeneğiyle JSON yedeği alınması önerilir.
 
 ## Güncelleme ve yayınlama
 
 1. ZIP'i geçici bir klasöre çıkartın.
 2. ZIP içindeki dosyaları mevcut yerel `VocaDil` repo klasörünün köküne kopyalayın ve aynı adlı dosyaların üzerine yazın.
 3. Yerel repodaki `.git` klasörünü silmeyin veya değiştirmeyin.
-4. GitHub Desktop'ta **Changes** listesini kontrol edin, `VocaDil v1.0 - final reliability fixes` mesajıyla commit oluşturun.
+4. GitHub Desktop'ta **Changes** listesini kontrol edin, `VocaDil v1.1 - matching practice and usability updates` mesajıyla commit oluşturun.
 5. **Push origin** yapın.
 6. GitHub → **Actions** bölümünde `VocaDil PWA Yayınla` işinin yeşil tik ile tamamlandığını doğrulayın.
 7. `https://emircanayd.github.io/VocaDil/` adresini iPhone/iPad Safari'de açın. Çevrimdışı kullanım için ilk açılışın internet bağlantısı açıkken tamamlanması gerekir.
@@ -43,24 +43,24 @@ Kelime kayıtları `kelime-defterim-pwa` adlı mevcut IndexedDB veritabanında s
 Workflow dosyası mevcut başarılı akışı korur: `actions/checkout@v4`, `actions/configure-pages@v5`, `actions/upload-pages-artifact@v3` ve `actions/deploy-pages@v4`. `configure-pages` adımına `enablement: true` eklenmemiştir.
 
 
-## v1.0 görsel ve Android uyum güncellemeleri
+## v1.1 görsel ve Android uyum güncellemeleri
 
 - Ana sekmeler arası geçişler daha yumuşak hale getirildi: kısa opacity geçişi ve çok hafif dikey giriş hareketi kullanılır. Yatay kayma ve blur efekti yoktur.
 - Kelime listesi satırlarının arkasına koyu mavi/teal tonlarında, yavaşça hareket eden LED/aurora ışık alanları eklendi. Metin kontrastı ve mevcut kelime renkleri korunur.
 - Alıştırma seçim ekranı ve kelime kartı/quiz çalışma yüzeylerinde hareketli renk geçişleri belirginleştirildi; koyu zemin korunur.
 - Android'deki alt sistem çubuğunda görülebilecek açık renkli şerit riskini azaltmak için sayfa, PWA manifesti ve tarayıcı tema rengi aynı koyu arka plan rengine eşitlendi. CSS viewport arka planı da bu rengi kullanır.
-- Uygulama sürümü `v1.0`, Service Worker cache anahtarı `vocadil-shell-v1.0-notice-1` olarak güncellendi.
+- Uygulama sürümü `v1.1`, Service Worker cache anahtarı `vocadil-shell-v1.1-matching-inline-checks` olarak güncellendi.
 
 
-## v1.0 — Uygulama Hakkında ekranı
+## v1.1 — Uygulama Hakkında ekranı
 
 - Uygulama Hakkında alt paneli, ana uygulamanın lacivert ve teal renkleriyle uyumlu özel bir cyberpunk/aurora görünümü aldı.
 - Kontrollü camgöbeği, mavi ve mor ışık alanları, ince devre ızgarası ve düşük yoğunluklu animasyon eklendi.
 - VocaDil simgesi yumuşak neon çerçeveyle vurgulandı; geliştirici bilgisi korundu.
-- Açılış ekranı ve Uygulama Hakkında ekranındaki sürüm bilgisi `v1.0` olarak güncellendi.
-- Service Worker önbelleği `vocadil-shell-v1.0-notice-1` olarak yenilendi. IndexedDB ve başlangıç yedeği değiştirilmedi.
+- Açılış ekranı ve Uygulama Hakkında ekranındaki sürüm bilgisi `v1.1` olarak güncellendi.
+- Service Worker önbelleği `vocadil-shell-v1.1-matching-inline-checks` olarak yenilendi. IndexedDB ve başlangıç yedeği değiştirilmedi.
 
-## v1.0 — Son doğrulama düzeltmeleri
+## v1.1 — Son doğrulama düzeltmeleri
 
 - Başlangıç yedeğinde 33 liste, 3.242 kaynak kelime kaydı ve 229 çalışma kaydı bulunur. Aynı listede aynı İngilizce kelime başlığına ait tekrarlar birleştirilip farklı Türkçe karşılıklar aynı kayıtta toplandığında 3.108 liste-içi benzersiz kelime kaydı kalır; diğer listelerdeki aynı kelimeler korunur.
 - Başlangıç yedeğinde ve mevcut cihaz verilerinde aynı liste içindeki aynı İngilizce kelime başlığı tek kayıtta tutulur. Farklı Türkçe karşılıklar ` / ` ile birleştirilir; aynı anlam tekrar eklenmez. Farklı listelerdeki aynı kelimeler ayrı kalır. En son öğrenme durumu korunur; doğru/yanlış sayaçları birleştirilir.
@@ -70,9 +70,9 @@ Workflow dosyası mevcut başarılı akışı korur: `actions/checkout@v4`, `act
 - Alıştırma kartı ve quiz cevaplarında hızlı çift dokunma engellenir. Veritabanı yazımı başarısız olursa sayaç artırılmaz ve kullanıcı aynı cevabı yeniden deneyebilir. Üçüncü `Tekrar Et` işleminde de sayaç, kayıt başarılı olduktan sonra tamamlanır.
 - Kelime taşıma, CSV toplu aktarımı, yedek geri yükleme, liste istatistiği sıfırlama ve liste silme işlemleri tek IndexedDB transaction'ı içinde yürütülür; işlem başarısız olursa kısmi değişiklik bırakılmaz.
 - Erken bitirilen alıştırmalarda başarı yüzdesi yalnızca cevaplanan sorular üzerinden hesaplanır; tamamlanmamış oturum tüm kelimeler tamamlanmış gibi gösterilmez.
-- Görüntülenen uygulama sürümü `v1.0` olarak kalır. IndexedDB adı/sürümü, mevcut kayıt şeması, başlangıç yedeği ve GitHub Pages iş akışı değiştirilmez.
+- Görüntülenen uygulama sürümü `v1.1` olarak kalır. IndexedDB adı/sürümü, mevcut kayıt şeması, başlangıç yedeği ve GitHub Pages iş akışı değiştirilmez.
 
-## v1.0 — kullanıcı uyarıları ve bilgilendirmeler
+## v1.1 — kullanıcı uyarıları ve bilgilendirmeler
 
 - Bir kelime başka bir listede de kayıtlıysa, ekleme engellenmeden küçük bir uyarı gösterilir; kayıt seçilen listeye de eklenir.
 - CSV içe aktarmada başka listelerde zaten bulunan kelimeler tek bir kısa bildirimde belirtilir.
@@ -81,3 +81,14 @@ Workflow dosyası mevcut başarılı akışı korur: `actions/checkout@v4`, `act
 - Kelime/listenin silinmesi, istatistiklerin sıfırlanması ve yedeğin mevcut verilerin yerine geri yüklenmesi gibi geri alınması zor işlemlerde koruyucu onaylar korunur.
 - Uyarılar onay penceresi değildir; ekranı kaplamayan, kısa süre görünen bildirimlerdir.
 
+
+
+## v1.1 — eşleştirme ve kullanım iyileştirmeleri
+
+- Kelime Eşleştirme alıştırması eklendi. Beşerli gruplar hâlinde İngilizce kelime ve Türkçe karşılık eşleştirilir; son grupta tek eşleşme bırakılmaz.
+- Kelime alanında otomatik büyük harf başlangıcı kapatıldı. Yazım sırasında aynı listedeki tekrar ve diğer listelerdeki mevcut kayıtlar küçük satır içi uyarıyla gösterilir.
+- Kelimeye özel simge seçimi kaldırıldı; liste simgeleri korunur. Eski kayıtlardaki `wordIcon` alanları silinmez, görünümde varsayılan yer imi kullanılır.
+- Uygulama Hakkında ekranından dekoratif kare çerçeveler, üst başlık şeridi ve “Digital Library” metni kaldırıldı; daha doğal mavi/mor arka plan kullanıldı.
+- Liste seçici açıklama metni kaldırıldı ve aktif liste adının dikey kesilmesi önlendi.
+- Alıştırma kartlarına her mod için ayrı, hafif renk geçişleri eklendi.
+- Görüntülenen sürüm v1.1; Service Worker önbellek anahtarı `vocadil-shell-v1.1-matching-inline-checks` olarak güncellendi. IndexedDB adı, şeması ve başlangıç yedeği korunur.

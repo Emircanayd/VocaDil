@@ -12,12 +12,6 @@
     ['message-circle','İfade'],['headphones','Dinleme'],['pen-line','Yazı'],['puzzle','Bulmaca'],['award','Başarı'],['compass','Yön']
   ];
   const LIST_ICONS = LIST_ICON_OPTIONS.map(([id])=>id);
-  const WORD_ICON_OPTIONS = [
-    ['bookmark','İşaret'],['book-open','Kitap'],['book-text','Okuma'],['notebook-tabs','Not'],['lightbulb','Fikir'],['target','Hedef'],
-    ['brain','Hafıza'],['globe-2','Dünya'],['languages','Dil'],['message-circle','İfade'],['headphones','Dinleme'],['pen-line','Yazı'],
-    ['star','Önemli'],['heart','Favori'],['compass','Yön'],['sparkles','Yeni'],['graduation-cap','Öğrenme'],['library','Arşiv']
-  ];
-  const WORD_ICONS = WORD_ICON_OPTIONS.map(([id])=>id);
   const LEGACY_ICON_ALIASES = {'eng':'globe-2','025':'graduation-cap','020':'book-open','030':'book-open','📘':'book-open','📚':'library','📓':'notebook-tabs','📒':'notebook-tabs','📖':'book-open','📝':'pen-line','🎓':'graduation-cap','🌍':'globe-2','🎯':'target','🧠':'brain','🔖':'bookmark','💡':'lightbulb','❤️':'heart','🎧':'headphones','📁':'folder-open'};
   const TYPES = ['İsim','Fiil','Sıfat','Zarf','Zamir','Edat','Bağlaç','Ünlem','Kalıp ifade','Diğer'];
   const FILTERS = [
@@ -25,7 +19,8 @@
   ];
   const PRACTICES = [
     { id:'cards', title:'Kelime Kartları', icon:'layers-3', color:'blue' },
-    { id:'quiz', title:'Çoktan Seçmeli', icon:'list-checks', color:'violet' }
+    { id:'quiz', title:'Çoktan Seçmeli', icon:'list-checks', color:'violet' },
+    { id:'match', title:'Kelime Eşleştirme', icon:'puzzle', color:'teal' }
   ];
   const state = {
     tab: 'words', collections: [], entries: [], logs: [], settings: {},
@@ -139,7 +134,8 @@
   };
   function icon(name,size=24) { return `<svg class="ui-icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]||ICONS['book-open']}</svg>`; }
   function collectionIcon(value,size=23) { const resolved=LIST_ICONS.includes(value)?value:(LEGACY_ICON_ALIASES[String(value||'')]||'book-open'); return icon(resolved,size); }
-  function wordIcon(value,size=21) { const resolved=WORD_ICONS.includes(value)?value:(LEGACY_ICON_ALIASES[String(value||'')]||'bookmark'); return icon(resolved,size); }
+  // Word-specific icon customization was removed; keep one quiet bookmark marker for legacy records.
+  function wordIcon(_value,size=21) { return icon('bookmark',size); }
   function dateLabel(value) { return formatShortDate(value); }
   const activeCollection = () => state.collections.find(c => c.id === state.activeCollectionId) || state.collections[0];
   const listEntries = (collectionId = state.activeCollectionId) => state.entries.filter(e => e.collectionId === collectionId);
@@ -163,9 +159,10 @@
     setTimeout(() => item.remove(), duration);
   }
 
-  function openModal(title, body, {wide=false, sheet=false, onClose=null} = {}) {
+  function openModal(title, body, {wide=false, sheet=false, onClose=null, bareHeader=false, extraClass=''} = {}) {
     state.modal = { onClose };
-    $('#modal-root').innerHTML = `<div class="modal-backdrop ${sheet?'sheet-mode':''}" data-action="backdrop"><section class="modal ${wide?'fullscreen':''} ${sheet?'sheet':''}" role="dialog" aria-modal="true" aria-label="${escapeHTML(title)}"><header class="modal-header"><div class="modal-title">${escapeHTML(title)}</div><button class="close-button" data-action="close-modal" aria-label="Kapat">${icon('x',18)}</button></header><div class="modal-body">${body}</div></section></div>`;
+    const header = bareHeader ? '' : `<header class="modal-header"><div class="modal-title">${escapeHTML(title)}</div><button class="close-button" data-action="close-modal" aria-label="Kapat">${icon('x',18)}</button></header>`;
+    $('#modal-root').innerHTML = `<div class="modal-backdrop ${sheet?'sheet-mode':''}" data-action="backdrop"><section class="modal ${wide?'fullscreen':''} ${sheet?'sheet':''} ${extraClass}" role="dialog" aria-modal="true" aria-label="${escapeHTML(title)}">${header}<div class="modal-body">${body}</div></section></div>`;
   }
   function closeModal() {
     const cb = state.modal?.onClose; state.modal = null; $('#modal-root').innerHTML = ''; if (cb) cb();
@@ -214,7 +211,7 @@
 
   function renderWordRow(e) {
     return `<button class="word-row" data-action="word-detail" data-id="${escapeHTML(e.id)}">
-      <span class="word-mark" style="--word-color:${escapeHTML(e.color||COLORS[0])};color:${escapeHTML(e.color||COLORS[0])}">${wordIcon(e.wordIcon||'bookmark',21)}</span>
+      <span class="word-mark" style="--word-color:${escapeHTML(e.color||COLORS[0])};color:${escapeHTML(e.color||COLORS[0])}">${wordIcon('bookmark',21)}</span>
       <span class="word-content"><span class="word-en">${state.settings.hideWords?'••••••':escapeHTML(e.word)}</span><span class="word-tr">${state.settings.hideMeanings?'••••••':escapeHTML(e.meaning)}</span></span>
       ${e.type?`<span class="word-type">${escapeHTML(e.type.toLocaleLowerCase('tr-TR'))}</span>`:''}
     </button>`;
@@ -393,8 +390,26 @@
     return `<div class="color-palette">${COLORS.map((c,i)=>`<button type="button" class="color-option ${c===selected?'selected':''}" style="background:${c}" data-action="select-color" data-color="${c}" aria-label="Kelime rengi ${i+1}" title="Kelime rengi ${i+1}">${c===selected?'✓':''}</button>`).join('')}</div>`;
   }
 
-  function wordIconPalette(selected) {
-    return WORD_ICON_OPTIONS.map(([id,label])=>`<button type="button" class="word-icon-choice ${id===selected?'selected':''}" data-action="select-word-icon" data-icon="${id}" aria-label="${label}" title="${label}">${wordIcon(id,21)}<small>${label}</small></button>`).join('');
+  function updateWordDuplicateHint(form) {
+    if (!form || form.id !== 'word-form') return;
+    const hint = $('#word-duplicate-hint', form);
+    if (!hint) return;
+    const word = String(form.elements.word?.value || '').trim();
+    const collectionId = String(form.elements.collectionId?.value || '');
+    const editingId = String(form.dataset.id || '');
+    if (!word) { hint.textContent=''; hint.hidden=true; hint.classList.remove('is-same-list'); return; }
+    const sameList = state.entries.find(entry => entry.collectionId === collectionId && String(entry.id) !== editingId && normalizeWordKey(entry.word) === normalizeWordKey(word));
+    const otherLists = findOtherCollectionMatches(word, collectionId, editingId);
+    const messages = [];
+    if (sameList) messages.push(`Bu kelime ${activeCollectionForId(collectionId)} listesinde zaten var. Yeni bir karşılık ekleyebilirsin.`);
+    if (otherLists.collections.length) messages.push(`Ayrıca ${formatOtherCollectionLocation(otherLists)} kayıtlı.`);
+    hint.textContent = messages.join(' ');
+    hint.hidden = messages.length === 0;
+    hint.classList.toggle('is-same-list', Boolean(sameList));
+  }
+
+  function activeCollectionForId(id) {
+    return state.collections.find(collection => collection.id === id)?.name || 'seçilen';
   }
 
   function openWordForm(entry=null) {
@@ -402,23 +417,24 @@
     const collections = state.collections.filter(c=>!c.archived);
     openModal(entry?'Kelimeyi Düzenle':'Kelime Ekle', `<form id="word-form" class="form-stack" data-id="${escapeHTML(entry?.id||'')}">
       <label><span class="field-label">Kelime Listesi</span><select class="select-field" name="collectionId">${collections.map(c=>`<option value="${escapeHTML(c.id)}" ${(entry?.collectionId||state.activeCollectionId)===c.id?'selected':''}>${escapeHTML(c.name)}</option>`).join('')}</select></label>
-      <input class="field" name="word" placeholder="Kelime" value="${escapeHTML(e.word)}" required maxlength="100" autocomplete="off">
-      <input class="field" name="meaning" placeholder="Karşılık" value="${escapeHTML(e.meaning)}" required maxlength="250">
-      <input class="field" name="example" placeholder="Örnek" value="${escapeHTML(e.example||'')}" maxlength="500">
+      <input class="field" name="word" placeholder="Kelime" value="${escapeHTML(e.word)}" required maxlength="100" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="text">
+      <div id="word-duplicate-hint" class="word-duplicate-hint" role="status" aria-live="polite" hidden></div>
+      <input class="field" name="meaning" placeholder="Karşılık" value="${escapeHTML(e.meaning)}" required maxlength="250" autocapitalize="off" spellcheck="false">
+      <input class="field" name="example" placeholder="Örnek" value="${escapeHTML(e.example||'')}" maxlength="500" autocapitalize="off">
       <div><span class="field-label">Kelime Rengi</span><div id="word-color-picker">${colorPalette(e.color||COLORS[0])}</div><input type="hidden" name="color" value="${escapeHTML(e.color||COLORS[0])}"></div>
-      <div><span class="field-label">Kelime Simgesi</span><div id="word-icon-picker" class="word-icon-picker">${wordIconPalette(e.wordIcon||'bookmark')}</div><input type="hidden" name="wordIcon" value="${escapeHTML(e.wordIcon||'bookmark')}"></div>
       <label><span class="field-label">Kelime Türü</span><select class="select-field" name="type"><option value="">Kelime Türü</option>${TYPES.map(t=>`<option ${e.type===t?'selected':''}>${t}</option>`).join('')}</select></label>
       <input class="field" name="note" placeholder="Tanım / Notlar" value="${escapeHTML(e.note||'')}" maxlength="500">
       <input class="field" name="synonym" placeholder="Eş Anlamlı" value="${escapeHTML(e.synonym||'')}" maxlength="250">
       <input class="field" name="antonym" placeholder="Zıt Anlamlı" value="${escapeHTML(e.antonym||'')}" maxlength="250">
       <div class="button-row"><button class="primary-button" type="submit">${entry?'Kaydet':'Kelime Ekle'}</button>${entry?`<button class="danger-button" type="button" data-action="delete-entry" data-id="${escapeHTML(entry.id)}">Sil</button>`:''}</div>
     </form>`);
+    updateWordDuplicateHint($('#word-form'));
   }
 
   function openWordDetail(entry) {
     const rows = [ ['Karşılık',entry.meaning], ['Örnek',entry.example], ['Tanım / Notlar',entry.note], ['Eş Anlamlı',entry.synonym], ['Zıt Anlamlı',entry.antonym], ['Kelime Türü',entry.type] ].filter(([,v])=>v);
     openModal('Kelime Detayı', `<div class="form-stack">
-      <div class="word-detail-heading"><span class="word-detail-mark" style="--word-color:${escapeHTML(entry.color||COLORS[0])};color:${escapeHTML(entry.color||COLORS[0])}">${wordIcon(entry.wordIcon||'bookmark',27)}</span><div style="flex:1;min-width:0"><div style="font-size:27px;font-weight:850;overflow-wrap:anywhere">${escapeHTML(entry.word)}</div><div class="muted-small">${escapeHTML(entry.type||'Kelime')}</div></div><button class="secondary-button" style="min-height:40px;padding:8px 12px" data-action="speak" data-text="${escapeHTML(entry.word)}">🔊</button></div>
+      <div class="word-detail-heading"><span class="word-detail-mark" style="--word-color:${escapeHTML(entry.color||COLORS[0])};color:${escapeHTML(entry.color||COLORS[0])}">${wordIcon('bookmark',27)}</span><div style="flex:1;min-width:0"><div style="font-size:27px;font-weight:850;overflow-wrap:anywhere">${escapeHTML(entry.word)}</div><div class="muted-small">${escapeHTML(entry.type||'Kelime')}</div></div><button class="secondary-button" style="min-height:40px;padding:8px 12px" data-action="speak" data-text="${escapeHTML(entry.word)}">🔊</button></div>
       ${rows.map(([label,value])=>`<div class="panel"><div class="field-label">${label}</div><div>${escapeHTML(value)}</div></div>`).join('')}
       <div class="inline-row"><span class="muted-small">Öğrenme durumu</span><strong style="margin-left:auto">${statusLabel(entry.status)}</strong></div>
       <div class="button-row"><button class="secondary-button" data-action="edit-entry" data-id="${escapeHTML(entry.id)}">Düzenle</button><button class="secondary-button" data-action="toggle-star" data-id="${escapeHTML(entry.id)}">${entry.starred?'★ Favoriden çıkar':'☆ Favoriye ekle'}</button></div>
@@ -431,7 +447,7 @@
 
   function openCollections() {
     const rows = state.collections.filter(c=>!c.archived).map(c=>`<div class="collection-option-wrap"><button class="collection-option" data-action="choose-collection" data-id="${escapeHTML(c.id)}"><span class="option-icon" style="--list-accent:${escapeHTML(c.color||'#287da0')}">${collectionIcon(c.icon,22)}</span><span class="collection-option-main"><strong>${escapeHTML(c.name)}</strong><small>${listEntries(c.id).length} kelime${c.id===state.activeCollectionId?' · Seçili':''}</small></span></button><button class="collection-more" data-action="collection-menu" data-id="${escapeHTML(c.id)}" aria-label="Liste işlemleri">${icon('ellipsis',20)}</button></div>`).join('');
-    openModal('Kelime Listeleri', `<div class="form-stack"><p class="muted-small">Çalışmak istediğin listeyi seç. Diğer işlemler için liste satırındaki menüyü aç.</p><div class="collection-list">${rows||'<div class="empty-inline">Henüz liste yok.</div>'}</div><button class="primary-button" data-action="add-collection">${icon('plus',18)} Liste Oluştur</button><button class="secondary-button" data-action="manage-collections">${icon('archive',18)} Liste Yönetimi ve Arşiv</button></div>`,{sheet:true});
+    openModal('Kelime Listeleri', `<div class="form-stack collection-picker-stack"><div class="collection-list">${rows||'<div class="empty-inline">Henüz liste yok.</div>'}</div><button class="primary-button" data-action="add-collection">${icon('plus',18)} Liste Oluştur</button><button class="secondary-button" data-action="manage-collections">${icon('archive',18)} Liste Yönetimi ve Arşiv</button></div>`,{sheet:true});
   }
 
   function openCollectionForm(collection=null) {
@@ -575,20 +591,62 @@
     openModal('Alıştırma için yeterli kelime yok', `<div class="form-stack"><p class="muted-small">${message||`Bu alıştırma için en az ${required} kelime gerekli.`}</p><button class="primary-button" data-action="close-modal">Kelime defterine dön</button></div>`);
   }
 
+  function prepareMatchRound(practice) {
+    const start = Number(practice.matchCursor || 0);
+    const remaining = practice.words.length - start;
+    // Never leave a one-pair final round; split 6 into 4 + 2 instead of 5 + 1.
+    const batchSize = remaining > 5 && remaining - 5 === 1 ? 4 : 5;
+    const end = Math.min(start + batchSize, practice.words.length);
+    practice.roundWords = practice.words.slice(start, end);
+    practice.roundMeanings = rand(practice.roundWords.map(entry => ({ id: entry.id, meaning: entry.meaning })));
+    practice.matchCursor = end;
+    practice.matchedWordIds = [];
+    practice.matchedMeaningIds = [];
+    practice.selectedWordId = null;
+    practice.selectedMeaningId = null;
+    practice.mismatch = null;
+    practice.roundComplete = false;
+  }
+
   async function startPractice(mode) {
     const words=rand(practiceWords());
     if (!words.length) { showNeedWords(1,'Önce aktif kelime listene birkaç kelime eklemelisin.'); return; }
     if (mode==='quiz' && new Set(words.map(e=>normalizeMeaningKey(e.meaning))).size<4) { showNeedWords(4,'Çoktan Seçmeli alıştırma için en az dört farklı Türkçe karşılık bulunmalı.'); return; }
-    if (!['cards','quiz'].includes(mode)) return;
+    if (mode==='match' && words.length<2) { showNeedWords(2,'Kelime Eşleştirme için en az iki kelime gerekli.'); return; }
+    if (!['cards','quiz','match'].includes(mode)) return;
     const start=Date.now();
     const p={ mode, words, initialTotal:words.length, index:0, revealed:false, selected:null, answered:false, correct:0, wrong:0, repeatCounts:{}, startedAt:start, finished:false };
     state.practice=p;
+    if (mode==='match') prepareMatchRound(p);
     renderPracticeSession();
     if(mode==='cards' && state.settings.autoSpeak) speak(p.words[0].word);
   }
 
   function practiceTop(p, count) {
-    return `<div class="practice-head"><div class="practice-progress"><span>${p.index+1} / ${count}</span><div class="progress-track"><i style="width:${Math.min(100,((p.index+1)/Math.max(1,count))*100)}%"></i></div></div><button class="mini-tool" data-action="speak-current" aria-label="Kelimeyi seslendir">${icon('volume-2',21)}</button><button class="mini-tool" data-action="practice-info" aria-label="Alıştırma bilgisi">${icon('info',21)}</button><button class="mini-tool finish-tool" data-action="finish-early">Bitir</button></div>`;
+    const current = p.mode === 'match' ? p.correct : p.index + 1;
+    const label = p.mode === 'match' ? `${p.correct} / ${count}` : `${p.index+1} / ${count}`;
+    return `<div class="practice-head"><div class="practice-progress"><span>${label}</span><div class="progress-track"><i style="width:${Math.min(100,(current/Math.max(1,count))*100)}%"></i></div></div><button class="mini-tool" data-action="speak-current" aria-label="Kelimeyi seslendir" ${p.mode==='match'?'disabled':''}>${icon('volume-2',21)}</button><button class="mini-tool" data-action="practice-info" aria-label="Alıştırma bilgisi">${icon('info',21)}</button><button class="mini-tool finish-tool" data-action="finish-early">Bitir</button></div>`;
+  }
+
+  function renderMatchSession(p) {
+    const roundWords = p.roundWords || [];
+    const complete = roundWords.length > 0 && roundWords.every(entry => p.matchedWordIds.includes(entry.id));
+    p.roundComplete = complete;
+    const finalRound = Number(p.matchCursor || 0) >= p.words.length;
+    const wordTiles = roundWords.map(entry => {
+      const matched = p.matchedWordIds.includes(entry.id);
+      const selected = p.selectedWordId === entry.id;
+      const mismatch = p.mismatch && p.mismatch.wordId === entry.id;
+      return `<button class="match-tile match-word ${matched?'is-matched':''} ${selected?'is-selected':''} ${mismatch?'is-mismatch':''}" data-action="match-select" data-side="word" data-id="${escapeHTML(entry.id)}" ${matched||p.answerBusy||p.matchResolving?'disabled':''} aria-pressed="${selected}">${escapeHTML(entry.word)}${matched?`<span class="match-tick">${icon('check',16)}</span>`:''}</button>`;
+    }).join('');
+    const meaningTiles = (p.roundMeanings || []).map(item => {
+      const matched = p.matchedMeaningIds.includes(item.id);
+      const selected = p.selectedMeaningId === item.id;
+      const mismatch = p.mismatch && p.mismatch.meaningId === item.id;
+      return `<button class="match-tile match-meaning ${matched?'is-matched':''} ${selected?'is-selected':''} ${mismatch?'is-mismatch':''}" data-action="match-select" data-side="meaning" data-id="${escapeHTML(item.id)}" ${matched||p.answerBusy||p.matchResolving?'disabled':''} aria-pressed="${selected}">${escapeHTML(item.meaning)}${matched?`<span class="match-tick">${icon('check',16)}</span>`:''}</button>`;
+    }).join('');
+    const footer = complete ? `<div class="match-round-complete"><strong>${roundWords.length} eşleşme tamamlandı.</strong><button class="primary-button" data-action="${finalRound?'finish-match':'match-next-round'}">${finalRound?'Sonuçları Gör':'Sonraki 5 kelime'} ${icon('arrow-right',18)}</button></div>` : `<p class="match-hint">Önce İngilizce kelimeyi, ardından doğru Türkçe karşılığını seç.</p>`;
+    $('#main-content').innerHTML = `${practiceTop(p,p.words.length)}<section class="practice-workspace match-workspace"><div class="practice-mode-label">${icon('puzzle',17)} Kelime Eşleştirme</div><div class="match-board"><div class="match-column"><h3>İngilizce</h3>${wordTiles}</div><div class="match-column"><h3>Türkçe</h3>${meaningTiles}</div></div>${footer}</section>`;
   }
 
   function renderPracticeSession() {
@@ -596,6 +654,7 @@
     document.body.classList.add('in-practice');
     updateHeader();
     const main=$('#main-content');
+    if (p.mode==='match') { renderMatchSession(p); return; }
     const entry=p.words[p.index];
     if (!entry) { finishPractice(); return; }
     const modeLabel=p.mode==='cards'?'Kelime Kartları':'Çoktan Seçmeli';
@@ -666,12 +725,12 @@
 
   function openAbout() {
     openModal('Uygulama Hakkında', `<div class="about-panel cyber-about">
-      <div class="about-kicker"><span class="about-kicker-dot"></span> VOCADIL <i></i> DIGITAL LIBRARY</div>
-      <div class="about-icon-frame"><img src="./icons/icon-192.png" alt="VocaDil" class="about-icon"></div>
+      <button class="about-close-button" data-action="close-modal" aria-label="Kapat">${icon('x',19)}</button>
+      <img src="./icons/icon-192.png" alt="VocaDil" class="about-icon">
       <h2>VocaDil</h2>
       <p class="about-credit">Developed by Emircan for Yaren <span>❤️</span></p>
-      <div class="about-version"><span class="about-version-dot"></span> v1.0</div>
-    </div>`,{sheet:true});
+      <div class="about-version">v1.1</div>
+    </div>`,{sheet:true,bareHeader:true,extraClass:'about-modal'});
   }
 
   async function downloadBlob(blob, filename) {
@@ -953,7 +1012,6 @@
       case 'toggle-hidden': { const e=state.entries.find(x=>x.id===id);if(e){e.hidden=!e.hidden;await DB.put('entries',e);closeModal();await refreshData();toast(e.hidden?'Kelime gizlendi.':'Kelime yeniden görünür.');}break; }
       case 'set-status': { const e=state.entries.find(x=>x.id===id); if(e){e.status=el.dataset.status; e.updatedAt=Date.now();await DB.put('entries',e);closeModal();await refreshData();toast('Öğrenme durumu güncellendi.');} break; }
       case 'select-color': { const form=$('#word-form'); if(form){form.elements.color.value=el.dataset.color;$('#word-color-picker').innerHTML=colorPalette(el.dataset.color);} break; }
-      case 'select-word-icon': { const form=$('#word-form');if(form){form.elements.wordIcon.value=el.dataset.icon;$$('.word-icon-choice',form).forEach(b=>b.classList.toggle('selected',b===el));}break;}
       case 'choose-collection': state.activeCollectionId=id; state.settings.activeCollectionId=id; await DB.saveSettings({activeCollectionId:id}); state.filter='all'; state.search=''; closeModal(); await refreshData(); break;
       case 'add-collection': openCollectionForm(); break;
       case 'manage-collections': openManageCollections(); break;
@@ -985,9 +1043,57 @@
       case 'about': openAbout(); break;
 
       case 'start-practice': await startPractice(el.dataset.mode); break;
+      case 'match-select': {
+        const p=state.practice;
+        if(!p||p.mode!=='match'||p.finished||p.answerBusy||p.matchResolving) break;
+        const selectedId=String(el.dataset.id||'');
+        if(el.dataset.side==='word') p.selectedWordId=selectedId;
+        else if(el.dataset.side==='meaning') p.selectedMeaningId=selectedId;
+        else break;
+        if(p.selectedWordId && p.selectedMeaningId) {
+          const wordEntry=p.roundWords.find(entry=>entry.id===p.selectedWordId);
+          const meaningEntry=p.roundMeanings.find(item=>item.id===p.selectedMeaningId);
+          if(!wordEntry||!meaningEntry) { p.selectedWordId=null;p.selectedMeaningId=null;renderPracticeSession();break; }
+          p.matchResolving=true;
+          try {
+            const correct=normalizeMeaningKey(wordEntry.meaning)===normalizeMeaningKey(meaningEntry.meaning);
+            await updateEntryStatus(wordEntry,correct?null:'hard',correct);
+            if(correct) {
+              p.correct++; p.index=p.correct;
+              p.matchedWordIds.push(wordEntry.id);
+              p.matchedMeaningIds.push(meaningEntry.id);
+              p.selectedWordId=null;p.selectedMeaningId=null;
+              p.matchResolving=false;
+              renderPracticeSession();
+            } else {
+              p.wrong++;
+              p.mismatch={wordId:wordEntry.id,meaningId:meaningEntry.id};
+              p.selectedWordId=null;p.selectedMeaningId=null;
+              // Keep tiles locked briefly while the incorrect pair is visibly highlighted.
+              renderPracticeSession();
+              const session=p;
+              setTimeout(()=>{if(state.practice===session&&!session.finished){session.mismatch=null;session.matchResolving=false;renderPracticeSession();}},700);
+            }
+          } catch(error) {
+            p.matchResolving=false;p.selectedWordId=null;p.selectedMeaningId=null;
+            toast('Eşleşme kaydedilemedi. Tekrar deneyebilirsin.', {type:'error',duration:4200});
+            renderPracticeSession();
+          }
+        } else renderPracticeSession();
+        break;
+      }
+      case 'match-next-round': {
+        const p=state.practice;
+        if(!p||p.mode!=='match'||p.finished||!p.roundComplete||p.matchResolving) break;
+        prepareMatchRound(p);renderPracticeSession();break;
+      }
+      case 'finish-match': {const p=state.practice;if(p&&p.mode==='match'&&p.roundComplete)await finishPractice();break;}
       case 'finish-early': openFinishPracticeConfirm(); break;
       case 'confirm-finish-practice': closeModal(); await finishPractice(); break;
-      case 'practice-info': openModal('Alıştırma Bilgisi','<p class="muted-small">Alıştırma sırasında verdiğin cevaplar kelimelerin öğrenme durumunu günceller. Oturum tamamlandığında sonuç özeti gösterilir.</p>'); break;
+      case 'practice-info': {
+        const message=state.practice?.mode==='match'?'İngilizce kelimeyi ve Türkçe karşılığını sırayla seç. Doğru eşleşmeler öğrenme puanını artırır; yanlış eşleşmeler tekrar gerektiren olarak işaretlenir.':'Alıştırma sırasında verdiğin cevaplar kelimelerin öğrenme durumunu günceller. Oturum tamamlandığında sonuç özeti gösterilir.';
+        openModal('Alıştırma Bilgisi',`<p class="muted-small">${message}</p>`);break;
+      }
       case 'reveal-card': if(state.practice){state.practice.revealed=true;renderPracticeSession();if(state.settings.autoSpeak)speak(state.practice.words[state.practice.index].word);} break;
       case 'card-rate': {
         const p=state.practice, e=p?.words[p.index];
@@ -1058,6 +1164,11 @@
 
   document.addEventListener('input', (event) => {
     if(event.target.id==='word-search'){state.search=event.target.value;const pos=event.target.selectionStart;render();const field=$('#word-search');field?.focus();field?.setSelectionRange(pos,pos);}
+    if(event.target.name==='word' && event.target.form?.id==='word-form') updateWordDuplicateHint(event.target.form);
+  });
+
+  document.addEventListener('change', (event) => {
+    if(event.target.name==='collectionId' && event.target.form?.id==='word-form') updateWordDuplicateHint(event.target.form);
   });
 
   document.addEventListener('submit', async (event) => {
@@ -1074,7 +1185,7 @@
           const old=editingId?state.entries.find(e=>e.id===editingId):null;
           const otherListMatches=findOtherCollectionMatches(word,collectionId,editingId);
           const otherListNotice=singleWordListWarning(word,otherListMatches);
-          const entry={...(old||{}),id:editingId||DB.id(),collectionId,word,meaning,example:String(fd.get('example')||'').trim(),color:String(fd.get('color')||COLORS[0]),wordIcon:String(fd.get('wordIcon')||old?.wordIcon||'bookmark'),type:String(fd.get('type')||''),note:String(fd.get('note')||'').trim(),synonym:String(fd.get('synonym')||'').trim(),antonym:String(fd.get('antonym')||'').trim(),hidden:old?.hidden||false,starred:old?.starred||false,score:old?.score||0,status:old?.status||'new',createdAt:old?.createdAt||Date.now(),updatedAt:Date.now(),correctCount:old?.correctCount||0,wrongCount:old?.wrongCount||0};
+          const entry={...(old||{}),id:editingId||DB.id(),collectionId,word,meaning,example:String(fd.get('example')||'').trim(),color:String(fd.get('color')||COLORS[0]),wordIcon:'bookmark',type:String(fd.get('type')||''),note:String(fd.get('note')||'').trim(),synonym:String(fd.get('synonym')||'').trim(),antonym:String(fd.get('antonym')||'').trim(),hidden:old?.hidden||false,starred:old?.starred||false,score:old?.score||0,status:old?.status||'new',createdAt:old?.createdAt||Date.now(),updatedAt:Date.now(),correctCount:old?.correctCount||0,wrongCount:old?.wrongCount||0};
           if(duplicate && editingId){toast(`Aynı kelime bu listede zaten bulunuyor. Önce mevcut kaydı düzenle.${otherListNotice?' '+otherListNotice:''}`, {type:'warning'});return;}
           if(duplicate){
             const mergeResult=await DB.addEntriesIfUnique(collectionId,[entry]);
