@@ -1,66 +1,83 @@
-# VocaDil v0.3.1 — iPhone ve iPad PWA
+# VocaDil v1.0 — iPhone ve iPad PWA
 
-VocaDil, kişisel İngilizce kelime listelerini kaydetmek, tekrar etmek ve ilerlemeyi takip etmek için hazırlanmış çevrimdışı odaklı bir web uygulamasıdır. iPhone ve iPad'de Safari üzerinden açılıp Ana Ekran'a eklenebilir.
+VocaDil, kişisel İngilizce kelime listelerini kaydetmek, tekrar etmek ve öğrenme ilerlemesini takip etmek için hazırlanmış çevrimdışı odaklı bir web uygulamasıdır. iPhone ve iPad'de Safari üzerinden açılıp Ana Ekran'a eklenebilir.
 
-## Kullanılan yayınlama yöntemi
+## Yayınlama yöntemi
 
-Bu proje, Compass PWA'da başarıyla kullanılan GitHub Actions + GitHub Pages akışını kullanır. `.github/workflows/deploy-pwa.yml` dosyası `main` dalına her push yapıldığında çalışır; `configure-pages`, `upload-pages-artifact` ve `deploy-pages` adımlarıyla kök dizindeki web uygulamasını yayınlar.
-
-GitHub deposunda **Settings → Pages → Build and deployment → Source → GitHub Actions** seçilmelidir. **Deploy from a branch** seçilmemelidir.
+Proje, GitHub Actions + GitHub Pages akışını kullanır. `.github/workflows/deploy-pwa.yml` dosyası `main` dalına her push yapıldığında çalışır. GitHub deposunda **Settings → Pages → Build and deployment → Source → GitHub Actions** seçili kalmalıdır. **Deploy from a branch** yöntemine geçmeyin.
 
 ## Temel özellikler
 
-- Birden fazla kelime listesi, her liste için değiştirilebilir simge ve renk.
+- Birden fazla kelime listesi; liste ve kelimeler için özelleştirilebilir simgeler ve renkler.
 - Kelime ekleme, düzenleme, arama, filtreleme ve liste yönetimi.
-- Kelime kartları: “Tekrar Et” seçilen kelime birkaç kart sonra yeniden gösterilir; tekrar durumunu bildiren üst üste toast mesajları gösterilmez. Arka arkaya üç başarısız tekrar sonrasında kelime zor olarak işaretlenir.
+- Kelime Kartları: “Tekrar Et” seçilen kelime birkaç kart sonra yeniden gösterilir.
 - Dört seçenekli çoktan seçmeli quiz.
 - Öğrenme istatistikleri, günlük seri ve çalışma takvimi.
-- Liste paylaşımı, PDF yazdırma/PDF'ye kaydetme, CSV dışa aktarma, kelimeleri başka listeye taşıma, arşivleme ve istatistikleri sıfırlama.
-- JSON yedekleme ve geri yükleme.
-- Service Worker ile çevrimdışı uygulama kabuğu.
+- PDF yazdırma/PDF'ye kaydetme, CSV dışa aktarma, JSON yedekleme ve geri yükleme.
+- IndexedDB ile cihazda saklanan veriler ve Service Worker ile çevrimdışı uygulama kabuğu.
 
-## v0.3 arayüz güncellemeleri
+## Önceki arayüz ve performans iyileştirmeleri
 
-- Alıştırmayı bitirme onayı tarayıcı uyarısı yerine uygulama içi alt panel olarak gösterilir.
-- Tekrar kartı bildirimleri kaldırılmıştır; kart akışı kesintisiz kalır.
-- Açılış ekranında halka çizgileri yerine yavaş hareket eden, düşük yoğunluklu LED ışık alanları kullanılır.
-- Aktif liste adı artık dar ekranlarda üç nokta ile kesilmez; gerektiğinde iki satıra sarılır.
-- Liste ayarları için standart dişli simgesi ve daha yumuşak etkileşim animasyonları kullanılır.
+- Alıştırmalar sekmesinin arka planına daha görünür, yavaş hareket eden mavi, turkuaz ve mor LED/aurora ışık geçişleri eklendi. Koyu tema ve kartların mevcut renkleri korunur.
+- Aynı hareketli ışık arka planı aktif kelime kartı ve quiz oturumlarında da görünür.
+- Aktif liste adı tek satırda gösterilir. `Reading Passages 16` iPhone genişliğine uygun yazı ve başlık ölçüleriyle tam sığar; daha uzun adlar alanı taşırmaz.
+- Liste ayarları düğmesindeki simge, gönderilen örneğe benzer 10 dişli bir çark siluetiyle değiştirildi.
+- Alıştırmalar sayfasındaki `VOCADIL · STUDY` üst etiketi kaldırıldı.
+- Çok büyük kelime listelerinde ilk satırlar hızlıca gösterilir; sonraki satırlar kullanıcı alta yaklaşmadan 160 satırlık gruplar halinde önceden eklenir. Böylece özellikle 2.207 kelimelik İngilizce listesinde ilk açılış ve kaydırma yükü azaltılır.
+- Bu arayüz ve performans iyileştirmeleri v1.0 paketinde korunur; kullanıcıya görünen sürüm `v1.0` olarak kalır.
 
-## Yerel veriler ve eski VocaDil öncesi sürümden geçiş
+## Verilerin korunması
 
-Kelime kayıtları IndexedDB'de saklanır. Eski Kelime Defterim PWA ile aynı IndexedDB veritabanı adı korunmuştur; GitHub Pages kullanıcı alanı aynı kaldığında, yeni repo yolu altında aynı tarayıcı verileri kullanılabilir. Yine de repo/URL değişimi öncesinde uygulama içinden JSON yedeği alınması önerilir. Tarayıcı site verilerini temizlemek kelimeleri silebilir.
+Kelime kayıtları `kelime-defterim-pwa` adlı mevcut IndexedDB veritabanında saklanır. Bu v1.0 paketi veritabanını silmez veya yeniden oluşturmaz. `data/vocadil-initial-backup.json` başlangıç yedeği aynı kalır. Bir kez tamamlanmış aktarım yeniden çalıştırılmaz; temiz kurulumda aynı-liste birebir tekrarlar birleştirilerek içe alınır. Böylece kişisel kelime listeleri ve çalışma geçmişi korunur. Yine de güncellemeden önce uygulamadaki **Profil → Yedekle ve Geri Yükle → Yedek Oluştur** seçeneğiyle JSON yedeği alınması önerilir.
 
-## iPhone / iPad kurulumu
+## Güncelleme ve yayınlama
 
-1. VocaDil GitHub deposunda Settings → Pages → Source bölümünde **GitHub Actions** seçin.
-2. Actions sekmesinde **VocaDil PWA Yayınla** çalışmasının `deploy` adımının yeşil tik almasını bekleyin.
-3. Pages ayarlarında gösterilen site bağlantısını iPhone veya iPad'de Safari ile açın.
-4. Paylaş → Ana Ekrana Ekle → Ekle.
-5. İlk açılışı internet bağlantısı açıkken tamamlayın. Service Worker dosyaları önbelleğe alındıktan sonra uygulamanın temel bölümleri çevrimdışı açılır.
+1. ZIP'i geçici bir klasöre çıkartın.
+2. ZIP içindeki dosyaları mevcut yerel `VocaDil` repo klasörünün köküne kopyalayın ve aynı adlı dosyaların üzerine yazın.
+3. Yerel repodaki `.git` klasörünü silmeyin veya değiştirmeyin.
+4. GitHub Desktop'ta **Changes** listesini kontrol edin, `VocaDil v1.0 - final reliability fixes` mesajıyla commit oluşturun.
+5. **Push origin** yapın.
+6. GitHub → **Actions** bölümünde `VocaDil PWA Yayınla` işinin yeşil tik ile tamamlandığını doğrulayın.
+7. `https://emircanayd.github.io/VocaDil/` adresini iPhone/iPad Safari'de açın. Çevrimdışı kullanım için ilk açılışın internet bağlantısı açıkken tamamlanması gerekir.
 
-
-## Eski kelime listelerinin aktarılması
-
-`data/vocadil-initial-backup.json` dosyası kullanıcının Android uygulamasından alınmış başlangıç yedeğidir. İlk çevrimiçi açılışta VocaDil bu yedekteki 33 listeyi, 3.242 kelimeyi ve 229 çalışma kaydını IndexedDB'ye bir defaya mahsus aktarır. İki arşivlenmiş liste arşivli kalır; diğer listeler kullanılabilir durumdadır. En son aktif liste olarak Reading Passages 16 seçilir.
-
-Aktarım mevcut yerel kayıtları silmez. Aynı isimde bir liste varsa o listeye eksik kelimeleri ekler; aynı kelime ve karşılık zaten mevcutsa yinelenen kayıt eklemez. Başlangıç aktarımı bir kez tamamlandığında tekrar çalışmaz.
+Workflow dosyası mevcut başarılı akışı korur: `actions/checkout@v4`, `actions/configure-pages@v5`, `actions/upload-pages-artifact@v3` ve `actions/deploy-pages@v4`. `configure-pages` adımına `enablement: true` eklenmemiştir.
 
 
-## v0.3 son görsel iyileştirmeleri
+## v1.0 görsel ve Android uyum güncellemeleri
 
-- Liste simgesi seçenekleri 24 farklı çizgi simgesine çıkarıldı; eski emoji/legacy simgeler modern SVG karşılıklarına dönüştürülür.
-- Kelime kayıtlarına özel simge seçimi eklendi; eski kelimeler varsayılan yer imi simgesiyle görünür.
-- Liste ve kelime renk paletleri genişletildi. Android yedeğinin eski renk indeksleri aynı kalacak şekilde ilk dokuz renk korundu.
-- Defter, alıştırma, istatistik ve profil sayfaları arasında yönlü, yumuşak geçiş animasyonları; alt menü ve liste panellerine hafif giriş hareketleri eklendi.
-- Liste işlem panelindeki simge kutusu kare, sabit ölçülü ve daha dengeli hale getirildi.
+- Ana sekmeler arası geçişler daha yumuşak hale getirildi: kısa opacity geçişi ve çok hafif dikey giriş hareketi kullanılır. Yatay kayma ve blur efekti yoktur.
+- Kelime listesi satırlarının arkasına koyu mavi/teal tonlarında, yavaşça hareket eden LED/aurora ışık alanları eklendi. Metin kontrastı ve mevcut kelime renkleri korunur.
+- Alıştırma seçim ekranı ve kelime kartı/quiz çalışma yüzeylerinde hareketli renk geçişleri belirginleştirildi; koyu zemin korunur.
+- Android'deki alt sistem çubuğunda görülebilecek açık renkli şerit riskini azaltmak için sayfa, PWA manifesti ve tarayıcı tema rengi aynı koyu arka plan rengine eşitlendi. CSS viewport arka planı da bu rengi kullanır.
+- Uygulama sürümü `v1.0`, Service Worker cache anahtarı `vocadil-shell-v1.0-notice-1` olarak güncellendi.
 
 
-## v0.3.1 — yumuşak geçişler ve sinematik ışık
+## v1.0 — Uygulama Hakkında ekranı
 
-- Ana sekme geçişleri artık yalnızca opacity cross-fade kullanır; yatay kayma, blur filtresi ve zorunlu layout reflow kaldırıldı.
-- Alt gezinme seçimi dikey konum değiştirmez; durum geçişleri daha sakin ve sabittir.
-- Uygulama arka planında düşük yoğunluklu, yavaş akan mavi/teal ışık alanları bulunur.
-- Açılış ekranındaki ışık katmanları daha görünür, geniş ve sinematik aurora/LED akışları olarak yeniden düzenlendi.
-- Animasyonlar yalnızca transform ve opacity ile çalışır; geniş blur filtreleri kullanılmaz.
-- Açılışın minimum görünme süresi 1,55 saniyeye çıkarıldı ki ışık hareketi fark edilebilsin.
+- Uygulama Hakkında alt paneli, ana uygulamanın lacivert ve teal renkleriyle uyumlu özel bir cyberpunk/aurora görünümü aldı.
+- Kontrollü camgöbeği, mavi ve mor ışık alanları, ince devre ızgarası ve düşük yoğunluklu animasyon eklendi.
+- VocaDil simgesi yumuşak neon çerçeveyle vurgulandı; geliştirici bilgisi korundu.
+- Açılış ekranı ve Uygulama Hakkında ekranındaki sürüm bilgisi `v1.0` olarak güncellendi.
+- Service Worker önbelleği `vocadil-shell-v1.0-notice-1` olarak yenilendi. IndexedDB ve başlangıç yedeği değiştirilmedi.
+
+## v1.0 — Son doğrulama düzeltmeleri
+
+- Başlangıç yedeğinde 33 liste, 3.242 kaynak kelime kaydı ve 229 çalışma kaydı bulunur. Aynı listede aynı İngilizce kelime başlığına ait tekrarlar birleştirilip farklı Türkçe karşılıklar aynı kayıtta toplandığında 3.108 liste-içi benzersiz kelime kaydı kalır; diğer listelerdeki aynı kelimeler korunur.
+- Başlangıç yedeğinde ve mevcut cihaz verilerinde aynı liste içindeki aynı İngilizce kelime başlığı tek kayıtta tutulur. Farklı Türkçe karşılıklar ` / ` ile birleştirilir; aynı anlam tekrar eklenmez. Farklı listelerdeki aynı kelimeler ayrı kalır. En son öğrenme durumu korunur; doğru/yanlış sayaçları birleştirilir.
+- CSV dışa/içe aktarma dokuz alanı ortak kullanır; renk ve öğrenme durumu korunur. Tırnak, noktalı virgül, virgül ve satır sonu içeren hücreler doğru kaçışlanır. Aynı dosyada ve hedef listede aynı kelime başlığına ait farklı anlamlar mevcut kayda eklenir; tekrar anlamlar atlanır.
+- JSON yedeği geri yüklenmeden önce kayıt kimlikleri, liste bağlantıları ve ayar anahtarları doğrulanır. Desteklenmeyen tema/sıralama/ses ayarları varsayılana alınır; bilinmeyen ayar anahtarları içe aktarılmaz. Güvensiz renk değerleri varsayılana alınır ve dinamik HTML özniteliklerinde kimlikler kaçışlanır.
+- Daha önce v0.3.x sürümünü kullanmış cihazlarda başlangıç yedeği aktarım işareti zaten bulunuyorsa da çalışan bir defalık normalleştirme, mevcut kelimeleri aynı liste kuralına göre düzenler. İşlem tek IndexedDB transaction'ında yapılır; başarısızlıkta tüm değişiklikler geri alınır. İşaret sayesinde sonraki açılışlarda yeniden çalışmaz.
+- Alıştırma kartı ve quiz cevaplarında hızlı çift dokunma engellenir. Veritabanı yazımı başarısız olursa sayaç artırılmaz ve kullanıcı aynı cevabı yeniden deneyebilir. Üçüncü `Tekrar Et` işleminde de sayaç, kayıt başarılı olduktan sonra tamamlanır.
+- Kelime taşıma, CSV toplu aktarımı, yedek geri yükleme, liste istatistiği sıfırlama ve liste silme işlemleri tek IndexedDB transaction'ı içinde yürütülür; işlem başarısız olursa kısmi değişiklik bırakılmaz.
+- Erken bitirilen alıştırmalarda başarı yüzdesi yalnızca cevaplanan sorular üzerinden hesaplanır; tamamlanmamış oturum tüm kelimeler tamamlanmış gibi gösterilmez.
+- Görüntülenen uygulama sürümü `v1.0` olarak kalır. IndexedDB adı/sürümü, mevcut kayıt şeması, başlangıç yedeği ve GitHub Pages iş akışı değiştirilmez.
+
+## v1.0 — kullanıcı uyarıları ve bilgilendirmeler
+
+- Bir kelime başka bir listede de kayıtlıysa, ekleme engellenmeden küçük bir uyarı gösterilir; kayıt seçilen listeye de eklenir.
+- CSV içe aktarmada başka listelerde zaten bulunan kelimeler tek bir kısa bildirimde belirtilir.
+- Kelime taşıma sırasında hedefte bulunan tekrarlar kaynak listede bırakılır ve kullanıcıya bildirilir.
+- Başlangıç yedeği yüklenemez veya çevrimdışı uygulama önbelleği kurulamazsa kullanıcıya küçük bir uyarı gösterilir.
+- Kelime/listenin silinmesi, istatistiklerin sıfırlanması ve yedeğin mevcut verilerin yerine geri yüklenmesi gibi geri alınması zor işlemlerde koruyucu onaylar korunur.
+- Uyarılar onay penceresi değildir; ekranı kaplamayan, kısa süre görünen bildirimlerdir.
+

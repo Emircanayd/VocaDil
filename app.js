@@ -30,10 +30,48 @@
   const state = {
     tab: 'words', collections: [], entries: [], logs: [], settings: {},
     activeCollectionId: 'default-collection', filter: 'all', search: '', searchOpen: false,
-    practice: null, calendarDate: new Date(), modal: null, navTransition: null
+    practice: null, calendarDate: new Date(), modal: null, navTransition: null, wordRenderRows: []
   };
+  let wordListObserver = null;
 
   const escapeHTML = (value='') => String(value).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const normalizeWordKey = value => String(value ?? '').trim().normalize('NFC').replace(/\s+/g,' ').toLocaleLowerCase('en-US');
+  const normalizeMeaningKey = value => String(value ?? '').trim().normalize('NFC').replace(/\s+/g,' ').toLocaleLowerCase('tr-TR');
+
+  // Inform the user when a word is also present in another list, without blocking the add.
+  function findOtherCollectionMatches(words, targetCollectionId, excludeEntryId = null) {
+    const values = Array.isArray(words) ? words : [words];
+    const keys = new Set(values.map(value => normalizeWordKey(typeof value === 'string' ? value : value?.word)).filter(Boolean));
+    if (!keys.size) return { wordCount: 0, collections: [] };
+    const matchedWords = new Set();
+    const matchedCollectionIds = new Set();
+    state.entries.forEach(entry => {
+      if (entry.collectionId === targetCollectionId || (excludeEntryId && String(entry.id) === String(excludeEntryId))) return;
+      const key = normalizeWordKey(entry.word);
+      if (keys.has(key)) {
+        matchedWords.add(key);
+        matchedCollectionIds.add(entry.collectionId);
+      }
+    });
+    const collections = state.collections
+      .filter(collection => matchedCollectionIds.has(collection.id))
+      .sort((a, b) => a.name.localeCompare(b.name, 'tr-TR'));
+    return { wordCount: matchedWords.size, collections };
+  }
+
+  function formatOtherCollectionLocation(matches) {
+    const collections = matches?.collections || [];
+    const labels = collections.slice(0, 2).map(collection => `${collection.name}${collection.archived ? ' (arşivde)' : ''}`);
+    if (!labels.length) return '';
+    if (collections.length === 1) return `${labels[0]} listesinde`;
+    if (collections.length === 2) return `${labels[0]} ve ${labels[1]} listelerinde`;
+    return `${labels[0]}, ${labels[1]} ve ${collections.length - 2} başka listede`;
+  }
+
+  function singleWordListWarning(word, matches) {
+    if (!matches?.collections?.length) return '';
+    return `“${word}” kelimesi ayrıca ${formatOtherCollectionLocation(matches)} kayıtlı.`;
+  }
   const ICONS = {
     'book-open':'<path d="M12 7v14"/><path d="M3 18V5a2 2 0 0 1 2-2h3a4 4 0 0 1 4 4 4 4 0 0 1 4-4h3a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2h-4a3 3 0 0 0-3 2 3 3 0 0 0-3-2H5a2 2 0 0 1-2-2Z"/>',
     'notebook-tabs':'<path d="M2 6h4"/><path d="M2 10h4"/><path d="M2 14h4"/><path d="M2 18h4"/><rect x="6" y="3" width="15" height="18" rx="2"/><path d="M14 3v5l2-1 2 1V3"/>',
@@ -110,10 +148,19 @@
   const formatShortDate = (value) => formatDate(new Date(value || Date.now()));
   const todayKey = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
 
-  function toast(message) {
+  function toast(message, options = {}) {
     const root = $('#toast-root');
-    const item = document.createElement('div'); item.className = 'toast'; item.textContent = message;
-    root.append(item); setTimeout(() => item.remove(), 2800);
+    if (!root) return;
+    const settings = typeof options === 'string' ? { type: options } : options;
+    const type = ['info', 'success', 'warning', 'error'].includes(settings.type) ? settings.type : 'info';
+    const duration = Number.isFinite(settings.duration) ? Math.max(1800, settings.duration) : (type === 'warning' ? 4200 : 2800);
+    const item = document.createElement('div');
+    item.className = `toast toast--${type}`;
+    item.textContent = String(message ?? '');
+    item.setAttribute('role', type === 'error' ? 'alert' : 'status');
+    item.setAttribute('aria-atomic', 'true');
+    root.append(item);
+    setTimeout(() => item.remove(), duration);
   }
 
   function openModal(title, body, {wide=false, sheet=false, onClose=null} = {}) {
@@ -124,9 +171,15 @@
     const cb = state.modal?.onClose; state.modal = null; $('#modal-root').innerHTML = ''; if (cb) cb();
   }
 
+  function syncSystemThemeColor(theme = state.settings.theme) {
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', theme === 'light' ? '#f4f7f8' : '#10151b');
+  }
+
   function setTheme(theme) {
     state.settings.theme = theme;
     document.body.classList.toggle('light', theme === 'light');
+    syncSystemThemeColor(theme);
     DB.saveSettings({theme}).catch(() => {});
   }
 
@@ -159,11 +212,21 @@
     return rows;
   }
 
+  function renderWordRow(e) {
+    return `<button class="word-row" data-action="word-detail" data-id="${escapeHTML(e.id)}">
+      <span class="word-mark" style="--word-color:${escapeHTML(e.color||COLORS[0])};color:${escapeHTML(e.color||COLORS[0])}">${wordIcon(e.wordIcon||'bookmark',21)}</span>
+      <span class="word-content"><span class="word-en">${state.settings.hideWords?'••••••':escapeHTML(e.word)}</span><span class="word-tr">${state.settings.hideMeanings?'••••••':escapeHTML(e.meaning)}</span></span>
+      ${e.type?`<span class="word-type">${escapeHTML(e.type.toLocaleLowerCase('tr-TR'))}</span>`:''}
+    </button>`;
+  }
+
   function renderWords() {
     const col = activeCollection();
     if (!col) return '<div class="empty-state"><h3>Kelime defterin hazırlanıyor</h3></div>';
     const list = visibleEntries();
+    state.wordRenderRows = list;
     const total = state.filter === 'hidden' ? listEntries().filter(e=>e.hidden).length : listEntries().filter(e=>!e.hidden).length;
+    const firstPaintCount = Math.min(list.length, Math.max(180, Math.ceil((window.scrollY + window.innerHeight * 1.5) / 68)));
     let html = '';
     if (state.searchOpen) {
       html += `<div class="word-toolbar"><input id="word-search" class="search-field" type="search" placeholder="Kelime veya anlam ara..." value="${escapeHTML(state.search)}" autocomplete="off"><button class="icon-button" data-action="clear-search" aria-label="Aramayı temizle">×</button></div>`;
@@ -174,21 +237,51 @@
     } else if (!list.length) {
       html += `<div class="empty-state"><div class="empty-icon">⌕</div><h3>Kelime bulunamadı</h3><p>Bu filtrede gösterilecek kelime yok. Başka bir filtre deneyebilirsin.</p></div>`;
     } else {
-      html += `<div class="muted-small" style="margin:2px 4px 10px">${list.length} kelime${list.length===1?'':' '} gösteriliyor</div><div class="word-list">${list.map(e => `
-        <button class="word-row" data-action="word-detail" data-id="${e.id}">
-          <span class="word-mark" style="--word-color:${escapeHTML(e.color||COLORS[0])};color:${escapeHTML(e.color||COLORS[0])}">${wordIcon(e.wordIcon||'bookmark',21)}</span>
-          <span class="word-content"><span class="word-en">${state.settings.hideWords?'••••••':escapeHTML(e.word)}</span><span class="word-tr">${state.settings.hideMeanings?'••••••':escapeHTML(e.meaning)}</span></span>
-          ${e.type?`<span class="word-type">${escapeHTML(e.type.toLocaleLowerCase('tr-TR'))}</span>`:''}
-        </button>`).join('')}</div>`;
+      html += `<div class="muted-small" style="margin:2px 4px 10px">${list.length} kelime${list.length===1?'':' '} gösteriliyor</div><div class="word-list" data-rendered="${firstPaintCount}">${list.slice(0,firstPaintCount).map(renderWordRow).join('')}${list.length>firstPaintCount?'<div class="word-list-sentinel" aria-hidden="true"></div>':''}</div>`;
     }
     html += `<button class="fab no-print" data-action="add-word" aria-label="Kelime ekle">${icon('plus',28)}</button>`;
     return html;
   }
 
+  function setupWordListProgressiveRender() {
+    if (wordListObserver) { wordListObserver.disconnect(); wordListObserver = null; }
+    const container = $('.word-list');
+    const sentinel = $('.word-list-sentinel', container || document);
+    if (!container || !sentinel) return;
+
+    let index = Number(container.dataset.rendered || container.querySelectorAll('.word-row').length);
+    const rows = state.wordRenderRows;
+    const appendBatch = () => {
+      const next = rows.slice(index, index + 160);
+      if (!next.length) { sentinel.remove(); wordListObserver?.disconnect(); wordListObserver = null; return; }
+      const holder = document.createElement('div');
+      holder.innerHTML = next.map(renderWordRow).join('');
+      const fragment = document.createDocumentFragment();
+      while (holder.firstChild) fragment.appendChild(holder.firstChild);
+      container.insertBefore(fragment, sentinel);
+      index += next.length;
+      container.dataset.rendered = String(index);
+      if (index >= rows.length) {
+        sentinel.remove();
+        wordListObserver?.disconnect();
+        wordListObserver = null;
+      }
+    };
+
+    if (!('IntersectionObserver' in window)) {
+      while (index < rows.length) appendBatch();
+      return;
+    }
+    wordListObserver = new IntersectionObserver((entries) => {
+      if (entries.some(entry => entry.isIntersecting)) appendBatch();
+    }, { root: null, rootMargin: '1400px 0px', threshold: 0 });
+    wordListObserver.observe(sentinel);
+  }
+
   function renderPractice() {
     const col = activeCollection();
     const count = listEntries().filter(e=>!e.hidden).length;
-    return `<div class="page-intro"><p class="eyebrow">VOCADIL · STUDY</p><h1 class="page-heading">Alıştırmalar</h1><p class="page-subtitle">${escapeHTML(col?.name||'Kelime listen')} · ${count} kelime</p></div>
+    return `<div class="page-intro"><h1 class="page-heading">Alıştırmalar</h1><p class="page-subtitle">${escapeHTML(col?.name||'Kelime listen')} · ${count} kelime</p></div>
       <div class="practice-grid">${PRACTICES.map(p=>`<button class="practice-card ${p.color}" data-action="start-practice" data-mode="${p.id}"><span class="practice-title">${p.title}</span><span class="practice-icon">${icon(p.icon,54)}</span></button>`).join('')}</div>`;
   }
 
@@ -267,26 +360,33 @@
 
   function render() {
     document.body.classList.remove('in-practice');
+    document.body.classList.toggle('on-practice-tab', state.tab === 'practice');
     updateHeader();
     const main = $('#main-content');
     if (state.tab === 'words') main.innerHTML = renderWords();
     else if (state.tab === 'practice') main.innerHTML = renderPractice();
     else if (state.tab === 'stats') main.innerHTML = renderStats();
     else main.innerHTML = renderProfile();
+    setupWordListProgressiveRender();
     if (state.navTransition) {
-      // Opacity-only crossfade keeps the page physically still and avoids blur/transform compositing jitter.
+      // A gentle native-like page entrance: short fade plus only a few vertical pixels.
+      // No horizontal movement, blur, or layout animation is used.
       const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
       if (!reduceMotion && typeof main.animate === 'function') {
         main.getAnimations?.().forEach(animation => animation.cancel());
-        main.animate([{ opacity: .90 }, { opacity: 1 }], {
-          duration: 250,
-          easing: 'cubic-bezier(.22,1,.36,1)',
-          fill: 'both'
+        main.animate([
+          { opacity: .72, transform: 'translate3d(0,7px,0)' },
+          { opacity: 1, transform: 'translate3d(0,0,0)' }
+        ], {
+          duration: 360,
+          easing: 'cubic-bezier(.22,.61,.36,1)',
+          fill: 'none'
         });
       }
       state.navTransition = null;
     }
     document.body.classList.toggle('light', state.settings.theme === 'light');
+    syncSystemThemeColor(state.settings.theme);
   }
 
   function colorPalette(selected) {
@@ -300,8 +400,8 @@
   function openWordForm(entry=null) {
     const e = entry || { word:'',meaning:'',example:'',color:COLORS[0],wordIcon:'bookmark',type:'',note:'',synonym:'',antonym:'' };
     const collections = state.collections.filter(c=>!c.archived);
-    openModal(entry?'Kelimeyi Düzenle':'Kelime Ekle', `<form id="word-form" class="form-stack" data-id="${entry?.id||''}">
-      <label><span class="field-label">Kelime Listesi</span><select class="select-field" name="collectionId">${collections.map(c=>`<option value="${c.id}" ${(entry?.collectionId||state.activeCollectionId)===c.id?'selected':''}>${escapeHTML(c.name)}</option>`).join('')}</select></label>
+    openModal(entry?'Kelimeyi Düzenle':'Kelime Ekle', `<form id="word-form" class="form-stack" data-id="${escapeHTML(entry?.id||'')}">
+      <label><span class="field-label">Kelime Listesi</span><select class="select-field" name="collectionId">${collections.map(c=>`<option value="${escapeHTML(c.id)}" ${(entry?.collectionId||state.activeCollectionId)===c.id?'selected':''}>${escapeHTML(c.name)}</option>`).join('')}</select></label>
       <input class="field" name="word" placeholder="Kelime" value="${escapeHTML(e.word)}" required maxlength="100" autocomplete="off">
       <input class="field" name="meaning" placeholder="Karşılık" value="${escapeHTML(e.meaning)}" required maxlength="250">
       <input class="field" name="example" placeholder="Örnek" value="${escapeHTML(e.example||'')}" maxlength="500">
@@ -311,7 +411,7 @@
       <input class="field" name="note" placeholder="Tanım / Notlar" value="${escapeHTML(e.note||'')}" maxlength="500">
       <input class="field" name="synonym" placeholder="Eş Anlamlı" value="${escapeHTML(e.synonym||'')}" maxlength="250">
       <input class="field" name="antonym" placeholder="Zıt Anlamlı" value="${escapeHTML(e.antonym||'')}" maxlength="250">
-      <div class="button-row"><button class="primary-button" type="submit">${entry?'Kaydet':'Kelime Ekle'}</button>${entry?`<button class="danger-button" type="button" data-action="delete-entry" data-id="${entry.id}">Sil</button>`:''}</div>
+      <div class="button-row"><button class="primary-button" type="submit">${entry?'Kaydet':'Kelime Ekle'}</button>${entry?`<button class="danger-button" type="button" data-action="delete-entry" data-id="${escapeHTML(entry.id)}">Sil</button>`:''}</div>
     </form>`);
   }
 
@@ -321,16 +421,16 @@
       <div class="word-detail-heading"><span class="word-detail-mark" style="--word-color:${escapeHTML(entry.color||COLORS[0])};color:${escapeHTML(entry.color||COLORS[0])}">${wordIcon(entry.wordIcon||'bookmark',27)}</span><div style="flex:1;min-width:0"><div style="font-size:27px;font-weight:850;overflow-wrap:anywhere">${escapeHTML(entry.word)}</div><div class="muted-small">${escapeHTML(entry.type||'Kelime')}</div></div><button class="secondary-button" style="min-height:40px;padding:8px 12px" data-action="speak" data-text="${escapeHTML(entry.word)}">🔊</button></div>
       ${rows.map(([label,value])=>`<div class="panel"><div class="field-label">${label}</div><div>${escapeHTML(value)}</div></div>`).join('')}
       <div class="inline-row"><span class="muted-small">Öğrenme durumu</span><strong style="margin-left:auto">${statusLabel(entry.status)}</strong></div>
-      <div class="button-row"><button class="secondary-button" data-action="edit-entry" data-id="${entry.id}">Düzenle</button><button class="secondary-button" data-action="toggle-star" data-id="${entry.id}">${entry.starred?'★ Favoriden çıkar':'☆ Favoriye ekle'}</button></div>
-      <div class="button-row"><button class="secondary-button" data-action="set-status" data-id="${entry.id}" data-status="hard">Zor</button><button class="secondary-button" data-action="set-status" data-id="${entry.id}" data-status="learning">Öğreniyorum</button><button class="secondary-button" data-action="set-status" data-id="${entry.id}" data-status="learned">Öğrendim</button></div>
-      <button class="secondary-button" data-action="toggle-hidden" data-id="${entry.id}">${entry.hidden?'Gizlemeyi kaldır':'Bu kelimeyi gizle'}</button>
+      <div class="button-row"><button class="secondary-button" data-action="edit-entry" data-id="${escapeHTML(entry.id)}">Düzenle</button><button class="secondary-button" data-action="toggle-star" data-id="${escapeHTML(entry.id)}">${entry.starred?'★ Favoriden çıkar':'☆ Favoriye ekle'}</button></div>
+      <div class="button-row"><button class="secondary-button" data-action="set-status" data-id="${escapeHTML(entry.id)}" data-status="hard">Zor</button><button class="secondary-button" data-action="set-status" data-id="${escapeHTML(entry.id)}" data-status="learning">Öğreniyorum</button><button class="secondary-button" data-action="set-status" data-id="${escapeHTML(entry.id)}" data-status="learned">Öğrendim</button></div>
+      <button class="secondary-button" data-action="toggle-hidden" data-id="${escapeHTML(entry.id)}">${entry.hidden?'Gizlemeyi kaldır':'Bu kelimeyi gizle'}</button>
     </div>`);
   }
 
   function statusLabel(status) { return ({new:'Yeni',hard:'Zor',learning:'Öğreniyorum',learned:'Öğrendim'}[status||'new']); }
 
   function openCollections() {
-    const rows = state.collections.filter(c=>!c.archived).map(c=>`<div class="collection-option-wrap"><button class="collection-option" data-action="choose-collection" data-id="${c.id}"><span class="option-icon" style="--list-accent:${escapeHTML(c.color||'#287da0')}">${collectionIcon(c.icon,22)}</span><span class="collection-option-main"><strong>${escapeHTML(c.name)}</strong><small>${listEntries(c.id).length} kelime${c.id===state.activeCollectionId?' · Seçili':''}</small></span></button><button class="collection-more" data-action="collection-menu" data-id="${c.id}" aria-label="Liste işlemleri">${icon('ellipsis',20)}</button></div>`).join('');
+    const rows = state.collections.filter(c=>!c.archived).map(c=>`<div class="collection-option-wrap"><button class="collection-option" data-action="choose-collection" data-id="${escapeHTML(c.id)}"><span class="option-icon" style="--list-accent:${escapeHTML(c.color||'#287da0')}">${collectionIcon(c.icon,22)}</span><span class="collection-option-main"><strong>${escapeHTML(c.name)}</strong><small>${listEntries(c.id).length} kelime${c.id===state.activeCollectionId?' · Seçili':''}</small></span></button><button class="collection-more" data-action="collection-menu" data-id="${escapeHTML(c.id)}" aria-label="Liste işlemleri">${icon('ellipsis',20)}</button></div>`).join('');
     openModal('Kelime Listeleri', `<div class="form-stack"><p class="muted-small">Çalışmak istediğin listeyi seç. Diğer işlemler için liste satırındaki menüyü aç.</p><div class="collection-list">${rows||'<div class="empty-inline">Henüz liste yok.</div>'}</div><button class="primary-button" data-action="add-collection">${icon('plus',18)} Liste Oluştur</button><button class="secondary-button" data-action="manage-collections">${icon('archive',18)} Liste Yönetimi ve Arşiv</button></div>`,{sheet:true});
   }
 
@@ -338,7 +438,7 @@
     const c = collection || {name:'',icon:'book-open',color:LIST_COLORS[0]};
     const selectedIcon = LIST_ICONS.includes(c.icon) ? c.icon : 'book-open';
     const colorOptions = [...new Set([c.color || LIST_COLORS[0], ...LIST_COLORS])];
-    openModal(collection?'Listeyi Düzenle':'Liste Oluştur', `<form id="collection-form" class="form-stack" data-id="${collection?.id||''}">
+    openModal(collection?'Listeyi Düzenle':'Liste Oluştur', `<form id="collection-form" class="form-stack" data-id="${escapeHTML(collection?.id||'')}">
       <label><span class="field-label">Liste adı</span><input class="field" name="name" placeholder="Örn. Reading Passages" value="${escapeHTML(c.name)}" maxlength="60" required></label>
       <div><span class="field-label">Liste simgesi</span><div class="list-icon-picker">${LIST_ICON_OPTIONS.map(([i,label])=>`<button type="button" class="list-icon-choice ${i===selectedIcon?'selected':''}" data-action="select-list-icon" data-icon="${i}" aria-label="${label}" title="${label}">${icon(i,22)}<small>${label}</small></button>`).join('')}</div><input type="hidden" name="icon" value="${selectedIcon}"></div>
       <div><span class="field-label">Liste rengi</span><div class="list-color-picker">${colorOptions.map(color=>`<button type="button" class="list-color-choice ${color===(c.color||LIST_COLORS[0])?'selected':''}" style="--choice-color:${color}" data-action="select-list-color" data-color="${color}" aria-label="Renk seç">${color===(c.color||LIST_COLORS[0])?icon('check',18):''}</button>`).join('')}</div><input type="hidden" name="color" value="${escapeHTML(c.color||LIST_COLORS[0])}"></div>
@@ -359,11 +459,11 @@
       ['reset-collection-stats','chart-no-axes-combined','İstatistikleri Sıfırla','danger-soft'],
       ['delete-collection','trash-2','Listeyi Sil','danger-soft']
     ];
-    openModal('Liste İşlemleri', `<div class="collection-summary"><span class="summary-list-icon" style="--list-accent:${escapeHTML(c.color||'#287da0')}">${collectionIcon(c.icon,25)}</span><strong>${escapeHTML(c.name)}</strong><div class="summary-meta"><span>Kelime Sayısı <b>${count}</b></span><span>Oluşturulma Tarihi <b>${dateLabel(c.createdAt)}</b></span></div></div><div class="collection-actions">${actions.map(([action,ico,label,cls])=>`<button class="collection-action ${cls}" data-action="${action}" data-id="${c.id}"><span>${icon(ico,24)}</span><strong>${label}</strong></button>`).join('')}</div>`,{sheet:true});
+    openModal('Liste İşlemleri', `<div class="collection-summary"><span class="summary-list-icon" style="--list-accent:${escapeHTML(c.color||'#287da0')}">${collectionIcon(c.icon,25)}</span><strong>${escapeHTML(c.name)}</strong><div class="summary-meta"><span>Kelime Sayısı <b>${count}</b></span><span>Oluşturulma Tarihi <b>${dateLabel(c.createdAt)}</b></span></div></div><div class="collection-actions">${actions.map(([action,ico,label,cls])=>`<button class="collection-action ${cls}" data-action="${action}" data-id="${escapeHTML(c.id)}"><span>${icon(ico,24)}</span><strong>${label}</strong></button>`).join('')}</div>`,{sheet:true});
   }
 
   function openManageCollections() {
-    const rows=state.collections.map(c=>`<div class="manage-collection-row"><span class="option-icon" style="--list-accent:${escapeHTML(c.color||'#287da0')}">${collectionIcon(c.icon,22)}</span><span class="collection-option-main"><strong>${escapeHTML(c.name)}</strong><small>${listEntries(c.id).length} kelime · ${c.archived?'Arşivlendi':'Aktif'}</small></span><button class="collection-more" data-action="collection-menu" data-id="${c.id}" aria-label="Liste işlemleri">${icon('ellipsis',19)}</button></div>`).join('');
+    const rows=state.collections.map(c=>`<div class="manage-collection-row"><span class="option-icon" style="--list-accent:${escapeHTML(c.color||'#287da0')}">${collectionIcon(c.icon,22)}</span><span class="collection-option-main"><strong>${escapeHTML(c.name)}</strong><small>${listEntries(c.id).length} kelime · ${c.archived?'Arşivlendi':'Aktif'}</small></span><button class="collection-more" data-action="collection-menu" data-id="${escapeHTML(c.id)}" aria-label="Liste işlemleri">${icon('ellipsis',19)}</button></div>`).join('');
     openModal('Liste Yönetimi', `<div class="form-stack"><div class="collection-list">${rows}</div><button class="primary-button" data-action="add-collection">${icon('plus',18)} Yeni Liste Oluştur</button></div>`,{sheet:true});
   }
 
@@ -371,9 +471,9 @@
     const c=state.collections.find(x=>x.id===collectionId); if(!c)return;
     const words=listEntries(c.id);
     const destinations=state.collections.filter(x=>x.id!==c.id&&!x.archived);
-    if(!words.length){toast('Bu listede taşınacak kelime yok.');return;}
-    if(!destinations.length){toast('Önce başka bir kelime listesi oluştur.');return;}
-    openModal('Kelimeleri Taşı', `<form id="move-words-form" class="form-stack" data-source="${c.id}"><label><span class="field-label">Hedef liste</span><select class="select-field" name="destination">${destinations.map(d=>`<option value="${d.id}">${escapeHTML(d.name)}</option>`).join('')}</select></label><div class="move-list-toolbar"><strong>${words.length} kelime</strong><button class="text-button" type="button" data-action="toggle-all-move">Tümünü Seç</button></div><div class="move-word-list">${words.map(e=>`<label class="move-word-option"><input type="checkbox" name="entryIds" value="${e.id}" checked><span><b>${escapeHTML(e.word)}</b><small>${escapeHTML(e.meaning)}</small></span></label>`).join('')}</div><button class="primary-button" type="submit">Seçilen Kelimeleri Taşı</button></form>`,{sheet:true});
+    if(!words.length){toast('Bu listede taşınacak kelime yok.', {type:'warning'});return;}
+    if(!destinations.length){toast('Önce başka bir kelime listesi oluştur.', {type:'warning'});return;}
+    openModal('Kelimeleri Taşı', `<form id="move-words-form" class="form-stack" data-source="${escapeHTML(c.id)}"><label><span class="field-label">Hedef liste</span><select class="select-field" name="destination">${destinations.map(d=>`<option value="${escapeHTML(d.id)}">${escapeHTML(d.name)}</option>`).join('')}</select></label><div class="move-list-toolbar"><strong>${words.length} kelime</strong><button class="text-button" type="button" data-action="toggle-all-move">Tümünü Seç</button></div><div class="move-word-list">${words.map(e=>`<label class="move-word-option"><input type="checkbox" name="entryIds" value="${escapeHTML(e.id)}" checked><span><b>${escapeHTML(e.word)}</b><small>${escapeHTML(e.meaning)}</small></span></label>`).join('')}</div><button class="primary-button" type="submit">Seçilen Kelimeleri Taşı</button></form>`,{sheet:true});
   }
 
   async function shareCollection(collectionId) {
@@ -384,7 +484,7 @@
       if(navigator.share) await navigator.share({title:`VocaDil · ${c.name}`,text});
       else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(text);toast('Liste panoya kopyalandı.');}
       else await downloadBlob(new Blob([text],{type:'text/plain;charset=utf-8'}),`vocadil-${safeFileName(c.name)}.txt`);
-    } catch(e) { if(e.name!=='AbortError') toast('Paylaşım başlatılamadı.'); }
+    } catch(e) { if(e.name!=='AbortError') toast('Paylaşım başlatılamadı.', {type:'warning'}); }
   }
 
   function safeFileName(value) { return String(value||'liste').normalize('NFKD').replace(/[^a-zA-Z0-9_-]+/g,'-').replace(/^-|-$/g,'').toLowerCase()||'liste'; }
@@ -441,24 +541,26 @@
   }
 
   function speak(text) {
-    if (!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) { toast('Bu tarayıcı sesletimi desteklemiyor.'); return; }
+    if (!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) { toast('Bu tarayıcı sesletimi desteklemiyor.', {type:'warning'}); return; }
     try {
       window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(String(text||''));
       utterance.lang = state.settings.accent || 'en-US'; utterance.rate = 0.88;
       window.speechSynthesis.speak(utterance);
-    } catch (e) { toast('Sesletim başlatılamadı.'); }
+    } catch (e) { toast('Sesletim başlatılamadı.', {type:'warning'}); }
   }
 
   async function updateEntryStatus(entry, status, correct=false) {
     if (!entry) return;
+    const updated={...entry};
     const now=Date.now();
-    if (correct) { entry.score=Math.min(10,(entry.score||0)+1); entry.correctCount=(entry.correctCount||0)+1; }
-    else { entry.score=Math.max(0,(entry.score||0)-1); entry.wrongCount=(entry.wrongCount||0)+1; }
-    entry.status=status || (entry.score>=5?'learned':entry.score>=2?'learning':'new');
-    if (entry.score>=5 && status!=='hard') entry.status='learned';
-    entry.lastAnswer=correct?'correct':'wrong'; entry.lastTime=now; entry.updatedAt=now;
-    await DB.put('entries',entry);
+    if (correct) { updated.score=Math.min(10,(updated.score||0)+1); updated.correctCount=(updated.correctCount||0)+1; }
+    else { updated.score=Math.max(0,(updated.score||0)-1); updated.wrongCount=(updated.wrongCount||0)+1; }
+    updated.status=status || (updated.score>=5?'learned':updated.score>=2?'learning':'new');
+    if (updated.score>=5 && status!=='hard') updated.status='learned';
+    updated.lastAnswer=correct?'correct':'wrong'; updated.lastTime=now; updated.updatedAt=now;
+    await DB.put('entries',updated);
+    Object.assign(entry,updated);
   }
 
   async function refreshData() {
@@ -476,7 +578,7 @@
   async function startPractice(mode) {
     const words=rand(practiceWords());
     if (!words.length) { showNeedWords(1,'Önce aktif kelime listene birkaç kelime eklemelisin.'); return; }
-    if (mode==='quiz' && new Set(words.map(e=>e.meaning.trim().toLocaleLowerCase('tr-TR'))).size<4) { showNeedWords(4,'Çoktan Seçmeli alıştırma için en az dört farklı Türkçe karşılık bulunmalı.'); return; }
+    if (mode==='quiz' && new Set(words.map(e=>normalizeMeaningKey(e.meaning))).size<4) { showNeedWords(4,'Çoktan Seçmeli alıştırma için en az dört farklı Türkçe karşılık bulunmalı.'); return; }
     if (!['cards','quiz'].includes(mode)) return;
     const start=Date.now();
     const p={ mode, words, initialTotal:words.length, index:0, revealed:false, selected:null, answered:false, correct:0, wrong:0, repeatCounts:{}, startedAt:start, finished:false };
@@ -502,17 +604,19 @@
     } else if (p.mode==='quiz') {
       const opts=p.currentOptions || makeChoices(entry,p.words);
       p.currentOptions=opts;
-      main.innerHTML=`${practiceTop(p,p.words.length)}<div class="practice-workspace quiz-workspace"><div class="practice-mode-label">${icon('list-checks',17)} ${modeLabel}</div><div class="quiz-prompt"><div class="quiz-word">${escapeHTML(entry.word)}</div><button class="pronounce-button" data-action="speak-current" aria-label="Kelimeyi dinle">${icon('volume-2',21)}</button></div><div class="mc-options">${opts.map((o,i)=>`<button class="mc-option ${p.answered?(o===entry.meaning?'correct':o===p.selected?'wrong':'muted-choice'):''}" data-action="quiz-answer" data-answer="${escapeHTML(o)}" ${p.answered?'disabled':''}><span class="option-letter">${['A','B','C','D'][i]}</span><span>${escapeHTML(o)}</span>${p.answered&&o===entry.meaning?`<span class="option-result">${icon('check',18)}</span>`:''}</button>`).join('')}</div>${p.answered?`<div class="practice-bottom"><button class="primary-button" data-action="quiz-next">${p.index===p.words.length-1?'Sonuçları Gör':'Sonraki Soru'} ${icon('arrow-right',18)}</button></div>`:''}</div>`;
+      main.innerHTML=`${practiceTop(p,p.words.length)}<div class="practice-workspace quiz-workspace"><div class="practice-mode-label">${icon('list-checks',17)} ${modeLabel}</div><div class="quiz-prompt"><div class="quiz-word">${escapeHTML(entry.word)}</div><button class="pronounce-button" data-action="speak-current" aria-label="Kelimeyi dinle">${icon('volume-2',21)}</button></div><div class="mc-options">${opts.map((o,i)=>`<button class="mc-option ${p.answered?(normalizeMeaningKey(o)===normalizeMeaningKey(entry.meaning)?'correct':o===p.selected?'wrong':'muted-choice'):''}" data-action="quiz-answer" data-answer="${escapeHTML(o)}" ${p.answered?'disabled':''}><span class="option-letter">${['A','B','C','D'][i]}</span><span>${escapeHTML(o)}</span>${p.answered&&normalizeMeaningKey(o)===normalizeMeaningKey(entry.meaning)?`<span class="option-result">${icon('check',18)}</span>`:''}</button>`).join('')}</div>${p.answered?`<div class="practice-bottom"><button class="primary-button" data-action="quiz-next">${p.index===p.words.length-1?'Sonuçları Gör':'Sonraki Soru'} ${icon('arrow-right',18)}</button></div>`:''}</div>`;
     }
   }
 
   function makeChoices(entry, words) {
-    const target=entry.meaning.trim();
-    const candidates=rand([...new Set(words.filter(e=>e.id!==entry.id).map(e=>e.meaning.trim()).filter(m=>m && m.toLocaleLowerCase('tr-TR')!==target.toLocaleLowerCase('tr-TR')))]).slice(0,3);
+    const target=String(entry.meaning||'').trim();
+    const targetKey=normalizeMeaningKey(target);
+    const candidates=rand([...new Map(words.filter(e=>e.id!==entry.id).map(e=>String(e.meaning||'').trim()).filter(m=>m && normalizeMeaningKey(m)!==targetKey).map(m=>[normalizeMeaningKey(m),m])).values()]).slice(0,3);
     const choices=rand([target,...candidates]);
     // If the selected list does not provide four unique meanings, fill with semantically distinct existing words from all lists.
     if (choices.length<4) {
-      const extra=rand(state.entries.filter(e=>e.id!==entry.id).map(e=>e.meaning.trim()).filter(m=>m && !choices.some(c=>c.toLocaleLowerCase('tr-TR')===m.toLocaleLowerCase('tr-TR'))));
+      const selectedMeaningKeys=new Set(choices.map(normalizeMeaningKey));
+      const extra=rand([...new Map(state.entries.filter(e=>e.id!==entry.id).map(e=>String(e.meaning||'').trim()).filter(m=>m && !selectedMeaningKeys.has(normalizeMeaningKey(m))).map(m=>[normalizeMeaningKey(m),m])).values()]);
       choices.push(...extra.slice(0,4-choices.length));
     }
     return rand(choices.slice(0,4));
@@ -536,24 +640,38 @@
     p.finished=true;
     const elapsed=Math.max(1,Math.round((Date.now()-p.startedAt)/1000));
     const xp=p.correct*10;
-    try { await DB.addLog(state.activeCollectionId,p.correct,p.wrong,elapsed,xp); } catch(e) { toast('İstatistik kaydı oluşturulamadı.'); }
+    try { await DB.addLog(state.activeCollectionId,p.correct,p.wrong,elapsed,xp); } catch(e) { toast('İstatistik kaydı oluşturulamadı.', {type:'warning'}); }
     state.practice=null;
-    const total=p.initialTotal||p.words.length;
     const correct=p.correct;
     const wrong=p.wrong;
-    const accuracy=total?Math.round(correct/total*100):0;
-    openModal('Alıştırma Özeti', `<div class="result-card"><div class="result-illustration">${icon(correct===total?'check-circle':'sparkles',38)}</div><div class="result-score">${accuracy}%</div><div class="muted-small">${correct===total?'Mükemmel! Tüm kelimeleri tamamladın.':'Çalışma tamamlandı. Biraz daha tekrar ilerlemeni güçlendirecek.'}</div><div class="result-metrics"><div><strong>${correct}</strong><small>Doğru</small></div><div><strong>${wrong}</strong><small>Tekrar gerekli</small></div><div><strong>${Math.floor(elapsed/60)}:${String(elapsed%60).padStart(2,'0')}</strong><small>Süre</small></div></div><strong class="xp-earned">+${xp} XP</strong></div><div class="form-stack" style="margin-top:15px"><button class="primary-button" data-action="practice-again" data-mode="${p.mode}">Yeniden Çalış</button><button class="secondary-button" data-action="close-modal">Alıştırmalara Dön</button></div>`,{sheet:true});
+    const answered=correct+wrong;
+    const completedAll=p.index>=p.words.length;
+    const accuracy=answered?Math.round(correct/answered*100):0;
+    const perfect=completedAll && answered>0 && wrong===0;
+    const resultMessage=perfect?'Mükemmel! Tüm kelimeleri tamamladın.':completedAll?'Çalışma tamamlandı. Biraz daha tekrar ilerlemeni güçlendirecek.':'Alıştırmayı erken bitirdin. Yüzde, cevapladığın sorular üzerinden hesaplandı.';
+    openModal('Alıştırma Özeti', `<div class="result-card"><div class="result-illustration">${icon(perfect?'check-circle':'sparkles',38)}</div><div class="result-score">${accuracy}%</div><div class="muted-small">${resultMessage}</div><div class="result-metrics"><div><strong>${correct}</strong><small>Doğru</small></div><div><strong>${wrong}</strong><small>Tekrar gerekli</small></div><div><strong>${Math.floor(elapsed/60)}:${String(elapsed%60).padStart(2,'0')}</strong><small>Süre</small></div></div><strong class="xp-earned">+${xp} XP</strong></div><div class="form-stack" style="margin-top:15px"><button class="primary-button" data-action="practice-again" data-mode="${p.mode}">Yeniden Çalış</button><button class="secondary-button" data-action="close-modal">Alıştırmalara Dön</button></div>`,{sheet:true});
     await refreshData();
   }
 
   async function nextPracticeCard() {
-    const p=state.practice; if(!p) return;
-    p.index++; p.revealed=false; p.answered=false; p.selected=null; p.currentOptions=null;
-    if (p.index>=p.words.length) await finishPractice(); else {renderPracticeSession();if(p.mode==='cards'&&state.settings.autoSpeak)speak(p.words[p.index].word);}
+    const p=state.practice; if(!p || p.finished || p.advancing || Date.now()<(p.advanceLockUntil||0)) return;
+    p.advancing=true;
+    p.index++; p.revealed=false; p.answered=false; p.selected=null; p.currentOptions=null; p.answerBusy=false;
+    if (p.index>=p.words.length) { await finishPractice(); return; }
+    p.advanceLockUntil=Date.now()+300;
+    p.advancing=false;
+    renderPracticeSession();
+    if(p.mode==='cards'&&state.settings.autoSpeak)speak(p.words[p.index].word);
   }
 
   function openAbout() {
-    openModal('Uygulama Hakkında', `<div class="about-panel"><img src="./icons/icon-192.png" alt="VocaDil" class="about-icon"><h2>VocaDil</h2><p class="about-credit">Developed by Emircan for Yaren <span>❤️</span></p><div class="about-version">v0.3.1</div></div>`,{sheet:true});
+    openModal('Uygulama Hakkında', `<div class="about-panel cyber-about">
+      <div class="about-kicker"><span class="about-kicker-dot"></span> VOCADIL <i></i> DIGITAL LIBRARY</div>
+      <div class="about-icon-frame"><img src="./icons/icon-192.png" alt="VocaDil" class="about-icon"></div>
+      <h2>VocaDil</h2>
+      <p class="about-credit">Developed by Emircan for Yaren <span>❤️</span></p>
+      <div class="about-version"><span class="about-version-dot"></span> v1.0</div>
+    </div>`,{sheet:true});
   }
 
   async function downloadBlob(blob, filename) {
@@ -572,22 +690,44 @@
       const payload=await DB.exportAll();
       await downloadBlob(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),`vocadil-yedek-${todayKey()}.json`);
       toast('Yedek dosyası hazırlandı.');
-    } catch(e) { toast('Yedek oluşturulamadı: '+e.message); }
+    } catch(e) { toast('Yedek oluşturulamadı: '+e.message, {type:'error', duration:4200}); }
   }
-  function csvEscape(value) { const s=String(value??''); return /[",\n\r]/.test(s)?`"${s.replace(/"/g,'""')}"`:s; }
+  function csvEscape(value) {
+    const s=String(value??'');
+    return /[;",\n\r]/.test(s)?`"${s.replace(/"/g,'""')}"`:s;
+  }
   function parseCSV(text) {
-    const delimiter=(text.split('\n')[0].match(/;/g)||[]).length >= (text.split('\n')[0].match(/,/g)||[]).length ? ';' : ',';
-    const rows=[]; let row=[], cell='', quoted=false;
-    for(let i=0;i<text.length;i++) {
-      const ch=text[i];
-      if(ch==='"' && quoted && text[i+1]==='"'){cell+='"';i++;}
+    const source=String(text??'').replace(/^\uFEFF/,'');
+    let delimiter=';';
+    let quoted=false, semicolons=0, commas=0;
+    for(let i=0;i<source.length;i++) {
+      const ch=source[i];
+      if(ch==='"' && quoted && source[i+1]==='"'){i++;continue;}
+      if(ch==='"'){quoted=!quoted;continue;}
+      if(!quoted && (ch==='\n'||ch==='\r')) break;
+      if(!quoted && ch===';') semicolons++;
+      if(!quoted && ch===',') commas++;
+    }
+    delimiter=commas>semicolons?',':';';
+    const rows=[]; let row=[], cell=''; quoted=false;
+    for(let i=0;i<source.length;i++) {
+      const ch=source[i];
+      if(ch==='"' && quoted && source[i+1]==='"'){cell+='"';i++;}
       else if(ch==='"') quoted=!quoted;
       else if(ch===delimiter && !quoted){row.push(cell);cell='';}
-      else if((ch==='\n'||ch==='\r')&&!quoted){if(ch==='\r'&&text[i+1]==='\n')i++;row.push(cell);if(row.some(v=>v.trim()))rows.push(row);row=[];cell='';}
+      else if((ch==='\n'||ch==='\r')&&!quoted){if(ch==='\r'&&source[i+1]==='\n')i++;row.push(cell);if(row.some(v=>v.trim()))rows.push(row);row=[];cell='';}
       else cell+=ch;
     }
     row.push(cell); if(row.some(v=>v.trim())) rows.push(row);
     return rows;
+  }
+  function normalizeImportedStatus(value) {
+    const status=String(value||'').trim().toLocaleLowerCase('tr-TR');
+    return ({new:'new','yeni':'new',hard:'hard','zor':'hard',learning:'learning','öğreniyorum':'learning',learned:'learned','öğrendim':'learned'})[status]||'new';
+  }
+  function normalizeImportedColor(value) {
+    const color=String(value||'').trim();
+    return /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(color)?color:COLORS[0];
   }
   function originalAndroidColor(value, fallback=COLORS[0], palette=COLORS) {
     if (value === undefined || value === null || value === '') return fallback;
@@ -599,20 +739,95 @@
     return `#${(n >>> 0).toString(16).slice(-6).padStart(6,'0')}`;
   }
 
+  function validateVocaDilBackup(payload) {
+    const safeId=value=>/^[A-Za-z0-9_][A-Za-z0-9._:-]{0,127}$/.test(String(value??''));
+    const validateUnique=(rows,label)=>{
+      const seen=new Set();
+      rows.forEach((row,index)=>{
+        if(!row || !safeId(row.id)) throw new Error(`Yedekte ${label} ${index+1} için geçersiz kimlik bulundu.`);
+        const key=String(row.id);
+        if(seen.has(key)) throw new Error(`Yedekte yinelenen ${label} kimliği bulundu.`);
+        seen.add(key);
+      });
+      return seen;
+    };
+    const collectionIds=validateUnique(payload.collections,'liste');
+    validateUnique(payload.entries,'kelime');
+    const normalizedLogs=(Array.isArray(payload.logs)?payload.logs:[]).map((row,index)=>{
+      if(!row) throw new Error(`Yedekte ${index+1}. çalışma kaydı geçersiz.`);
+      const id=row.id===undefined?`restored-log-${index+1}`:row.id;
+      if(!safeId(id)) throw new Error(`Yedekte ${index+1}. çalışma kaydının kimliği geçersiz.`);
+      if(!collectionIds.has(String(row.collectionId))) throw new Error(`Yedekte ${index+1}. çalışma kaydı geçersiz bir listeye bağlı.`);
+      return {...row,id};
+    });
+    validateUnique(normalizedLogs,'çalışma kaydı');
+    const allowedSettings=new Set(['theme','sort','hideWords','hideMeanings','autoSpeak','accent','activeCollectionId']);
+    const settingsByKey=new Map();
+    (Array.isArray(payload.settings)?payload.settings:[]).forEach(row=>{if(row&&allowedSettings.has(row.key))settingsByKey.set(row.key,row.value);});
+    const validSettings=[...settingsByKey].map(([key,value])=>{
+      if(key==='theme') value=['dark','light'].includes(value)?value:'dark';
+      else if(key==='sort') value=['newest','oldest','az','za','score'].includes(value)?value:'newest';
+      else if(['hideWords','hideMeanings','autoSpeak'].includes(key)) value=value===true;
+      else if(key==='accent') value=['en-US','en-GB'].includes(value)?value:'en-US';
+      return {key,value};
+    });
+    const activeSetting=validSettings.find(row=>row.key==='activeCollectionId');
+    if(activeSetting && !collectionIds.has(String(activeSetting.value))) {
+      activeSetting.value=payload.collections.find(row=>!row.archived)?.id || payload.collections[0]?.id;
+    }
+    payload.entries.forEach((row,index)=>{
+      if(!collectionIds.has(String(row.collectionId))) throw new Error(`Yedekte ${index+1}. kelime geçersiz bir listeye bağlı.`);
+      row.word=String(row.word||'').trim(); row.meaning=String(row.meaning||'').trim();
+      if(!row.word||!row.meaning) throw new Error(`Yedekte ${index+1}. kelimenin kelime veya karşılık alanı boş.`);
+      if(row.color && !/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(String(row.color))) row.color=COLORS[0];
+    });
+    // A list holds one row per English headword. Preserve alternate translations in
+    // the meaning field and keep the most recently studied record's scheduling data.
+    const mergedEntries=[], entryIndexByWord=new Map();
+    payload.entries.forEach(row=>{
+      const key=`${row.collectionId}\u0000${normalizeWordKey(row.word)}`;
+      const existingIndex=entryIndexByWord.get(key);
+      if(existingIndex===undefined){entryIndexByWord.set(key,mergedEntries.length);mergedEntries.push({...row});return;}
+      const previous=mergedEntries[existingIndex];
+      const meanings=[...new Map([previous.meaning,row.meaning].flatMap(value=>String(value||'').split(/\s+\/\s+/)).map(value=>[normalizeMeaningKey(value),value.trim()]).filter(([k,v])=>k&&v)).values()];
+      const latestValue=entry=>Math.max(Number(entry.lastTime||0),Number(entry.updatedAt||0));
+      const previousTime=latestValue(previous), rowTime=latestValue(row);
+      const preferRow=rowTime>previousTime || (rowTime===previousTime && Number(row.score||0)>Number(previous.score||0));
+      const preferred={...(preferRow?previous:row),...(preferRow?row:previous)};
+      ['example','note','synonym','antonym','type','wordIcon','color'].forEach(field=>{if(!preferred[field])preferred[field]=previous[field]||row[field]||preferred[field];});
+      const createdValues=[Number(previous.createdAt||0),Number(row.createdAt||0)].filter(Boolean);
+      mergedEntries[existingIndex]={...preferred,meaning:meanings.join(' / '),correctCount:Number(previous.correctCount||0)+Number(row.correctCount||0),wrongCount:Number(previous.wrongCount||0)+Number(row.wrongCount||0),starred:Boolean(previous.starred||row.starred),hidden:Boolean(previous.hidden||row.hidden),createdAt:createdValues.length?Math.min(...createdValues):preferred.createdAt,updatedAt:Math.max(Number(previous.updatedAt||0),Number(row.updatedAt||0))};
+    });
+    payload.collections.forEach(row=>{if(row.color && !/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(String(row.color))) row.color=LIST_COLORS[0];});
+    return {...payload,entries:mergedEntries,logs:normalizedLogs,settings:validSettings};
+  }
+
   function normalizeBackupPayload(payload) {
     if (!payload || !Array.isArray(payload.collections) || !Array.isArray(payload.entries)) {
       throw new Error('Bu dosyada kelime listeleri ve kelime kayıtları bulunamadı.');
     }
-    // Our own PWA format already uses string IDs and settings rows.
-    if (payload.formatVersion && ['Kelime Defterim PWA','VocaDil PWA'].includes(payload.app)) return payload;
+    // Validate the IDs and references in native PWA backups before IndexedDB is cleared.
+    if (payload.formatVersion && ['Kelime Defterim PWA','VocaDil PWA'].includes(payload.app)) return validateVocaDilBackup(payload);
 
     // Original Android backup model discovered in the APK: BackupEntity(backupTime, collections, entries, logs).
-    const idMap = new Map(payload.collections.map(c => [String(c.id), `android-${String(c.id)}`]));
+    const originalCollectionIds = new Set();
+    const normalizedCollectionIds = new Set();
+    const idMap = new Map(payload.collections.map((c,index) => {
+      const sourceId=String(c.id ?? `list-${index+1}`);
+      if(originalCollectionIds.has(sourceId)) throw new Error('Android yedeğinde yinelenen liste kimliği bulundu.');
+      originalCollectionIds.add(sourceId);
+      const safeSourceId=/^[A-Za-z0-9_][A-Za-z0-9._:-]{0,96}$/.test(sourceId)?sourceId:`list-${index+1}`;
+      const baseId=`android-${safeSourceId}`;
+      let targetId=baseId, suffix=2;
+      while(normalizedCollectionIds.has(targetId)) targetId=`${baseId}-${suffix++}`;
+      normalizedCollectionIds.add(targetId);
+      return [sourceId,targetId];
+    }));
     const typeNames = ['Kalıp ifade','İsim','Fiil','Sıfat','Zarf','Edat','Bağlaç','Ünlem','Kalıp ifade','Diğer'];
     const now = Date.now();
     const legacyIcons = { eng:'globe-2', '025':'graduation-cap', '020':'notebook-tabs', '030':'book-open' };
     const collections = payload.collections.map((c, index) => ({
-      id: idMap.get(String(c.id)) || `android-${index}`,
+      id: idMap.get(String(c.id ?? `list-${index+1}`)) || `android-list-${index+1}`,
       name: String(c.name || `Aktarılan Liste ${index+1}`),
       icon: legacyIcons[String(c.icon)] || (LIST_ICONS.includes(String(c.icon)) ? String(c.icon) : (String(c.icon || '').length <= 3 ? 'book-open' : String(c.icon))),
       color: originalAndroidColor(c.color, LIST_COLORS[index % LIST_COLORS.length], LIST_COLORS),
@@ -624,13 +839,18 @@
       createdAt: now,
       updatedAt: now
     }));
+    const usedEntryIds = new Set();
     const entries = payload.entries.map((e, index) => {
       const numericScore = Number(e.score || 0);
       const status = numericScore < 0 ? 'hard' : numericScore >= 5 ? 'learned' : numericScore > 0 ? 'learning' : 'new';
       const originalType = e.type;
       const type = typeof originalType === 'string' ? originalType : (typeNames[Number(originalType)] || 'Diğer');
+      const baseEntryId=`android-entry-${/^[A-Za-z0-9_][A-Za-z0-9._:-]{0,96}$/.test(String(e.id ?? ''))?String(e.id):`row-${index+1}`}`;
+      let safeEntryId=baseEntryId, suffix=2;
+      while(usedEntryIds.has(safeEntryId)) safeEntryId=`${baseEntryId}-${suffix++}`;
+      usedEntryIds.add(safeEntryId);
       return {
-        id: `android-entry-${String(e.id ?? index)}`,
+        id: safeEntryId,
         collectionId: idMap.get(String(e.collectionId)) || collections[0]?.id || 'default-collection',
         word: String(e.word || ''),
         meaning: String(e.meaning || ''),
@@ -671,26 +891,52 @@
         time: Number(l.time || 0), correct: Number(l.correct || 0), wrong: Number(l.wrong || 0), xp: Number(l.xp || 0)
       };
     });
-    return {
+    return validateVocaDilBackup({
       app: 'VocaDil PWA', formatVersion: 1, migratedFrom: 'Android kelime defteri',
       exportedAt: new Date().toISOString(), collections, entries, logs,
       settings: [{key:'theme',value:'dark'},{key:'sort',value:'newest'},{key:'activeCollectionId',value:[...collections].reverse().find(c=>!c.archived)?.id || collections.find(c=>!c.archived)?.id || collections[0]?.id || 'default-collection'}]
-    };
+    });
   }
 
   async function importCSVText(text) {
-    const rows=parseCSV(text); if(rows.length<1){toast('CSV içeriğinde aktarılacak kelime bulunamadı.');return;}
-    let start=0; const first=rows[0].map(v=>v.trim().toLocaleLowerCase('tr-TR'));
-    if(first.includes('kelime')||first.includes('word')) start=1;
-    let added=0, skipped=0;
-    for(const r of rows.slice(start)) {
-      const [word,meaning,example='',note='',synonym='',antonym='',type=''] = r;
-      if(!word?.trim() || !meaning?.trim()){skipped++;continue;}
-      const duplicate=state.entries.some(e=>e.collectionId===state.activeCollectionId && e.word.trim().toLocaleLowerCase('en')===word.trim().toLocaleLowerCase('en'));
-      if(duplicate){skipped++;continue;}
-      await DB.put('entries',{id:DB.id(),collectionId:state.activeCollectionId,word:word.trim(),meaning:meaning.trim(),example:example.trim(),note:note.trim(),synonym:synonym.trim(),antonym:antonym.trim(),type:type.trim(),color:COLORS[0],wordIcon:'bookmark',status:'new',score:0,starred:false,hidden:false,createdAt:Date.now(),updatedAt:Date.now(),correctCount:0,wrongCount:0}); added++;
+    const rows=parseCSV(text);
+    if(rows.length<1){toast('CSV içeriğinde aktarılacak kelime bulunamadı.', {type:'warning'});return;}
+    const normalizeHeader=value=>String(value||'').replace(/^\uFEFF/,'').trim().toLocaleLowerCase('tr-TR');
+    const header=rows[0].map(normalizeHeader);
+    const hasHeader=header.some(value=>['kelime','word','english'].includes(value)) && header.some(value=>['karşılık','meaning','türkçe','turkce','turkish'].includes(value));
+    const aliases={
+      word:['kelime','word','english'], meaning:['karşılık','meaning','türkçe','turkce','turkish'],
+      example:['örnek','example'], note:['tanım / notlar','tanım','not','note','description'],
+      synonym:['eş anlamlı','es anlamli','synonym'], antonym:['zıt anlamlı','zit anlamli','antonym'],
+      type:['kelime türü','kelime turu','type'], color:['renk','color'], status:['durum','status']
+    };
+    const columns={};
+    if(hasHeader) Object.entries(aliases).forEach(([key,names])=>{columns[key]=header.findIndex(value=>names.includes(value));});
+    const dataRows=rows.slice(hasHeader?1:0);
+    let skipped=0;
+    const field=(row,key,index,fallback='')=>{
+      const column=hasHeader?columns[key]:index;
+      return column>=0?String(row[column]??'').trim():fallback;
+    };
+    const candidates=[];
+    for(const row of dataRows) {
+      const word=field(row,'word',0), meaning=field(row,'meaning',1);
+      if(!word||!meaning){skipped++;continue;}
+      const example=field(row,'example',2), note=field(row,'note',3), synonym=field(row,'synonym',4), antonym=field(row,'antonym',5), type=field(row,'type',6);
+      const color=normalizeImportedColor(field(row,'color',7));
+      const status=normalizeImportedStatus(field(row,'status',8));
+      const score=({new:0,hard:-2,learning:2,learned:5})[status];
+      candidates.push({id:DB.id(),collectionId:state.activeCollectionId,word,meaning,example,note,synonym,antonym,type,color,wordIcon:'bookmark',status,score,starred:false,hidden:false,createdAt:Date.now(),updatedAt:Date.now(),correctCount:0,wrongCount:0});
     }
-    await refreshData(); toast(`${added} kelime eklendi${skipped?`, ${skipped} satır atlandı`:''}.`);
+    const otherListMatches = findOtherCollectionMatches(candidates, state.activeCollectionId);
+    const result=await DB.addEntriesIfUnique(state.activeCollectionId,candidates);
+    skipped+=result.skipped;
+    await refreshData();
+    let summary = `${result.added} kelime eklendi${result.merged?`, ${result.merged} yeni karşılık mevcut kelimelere eklendi`:''}${skipped?`, ${skipped} satır atlandı`:''}.`;
+    if (otherListMatches.wordCount) {
+      summary += ` Dosyadaki ${otherListMatches.wordCount} kelime ayrıca ${formatOtherCollectionLocation(otherListMatches)} kayıtlı.`;
+    }
+    toast(summary, otherListMatches.wordCount ? {type:'warning', duration:5200} : 'success');
   }
   async function handleCSVFile(file) { await importCSVText(await file.text()); }
 
@@ -717,12 +963,12 @@
       case 'share-collection': closeModal(); await shareCollection(id); break;
       case 'export-collection-pdf': await exportCollectionPDF(id); break;
       case 'export-collection-csv': closeModal(); await exportCSV(id); break;
-      case 'archive-collection': {const c=state.collections.find(x=>x.id===id);if(!c)break;if(!c.archived&&state.collections.filter(x=>x.id!==id&&!x.archived).length===0){toast('Arşivlemeden önce başka bir liste oluştur.');break;}c.archived=!c.archived;c.updatedAt=Date.now();await DB.put('collections',c);if(c.archived&&state.activeCollectionId===c.id){const next=state.collections.find(x=>x.id!==c.id&&!x.archived);if(next){state.activeCollectionId=next.id;await DB.saveSettings({activeCollectionId:next.id});}}await refreshData();toast(c.archived?'Liste arşivlendi.':'Liste arşivden çıkarıldı.');openManageCollections();break;}
-      case 'reset-collection-stats': {const c=state.collections.find(x=>x.id===id);if(!c)break;if(!confirm(`“${c.name}” listesinin öğrenme durumları ve istatistikleri sıfırlansın mı? Kelimeler silinmeyecek.`))break;for(const e of listEntries(id)){e.score=0;e.status='new';e.correctCount=0;e.wrongCount=0;e.lastAnswer=null;e.lastTime=null;await DB.put('entries',e);}for(const log of state.logs.filter(l=>l.collectionId===id))await DB.remove('logs',log.id);await refreshData();toast('Liste istatistikleri sıfırlandı.');openCollectionActions(id);break;}
+      case 'archive-collection': {const c=state.collections.find(x=>x.id===id);if(!c)break;if(!c.archived&&state.collections.filter(x=>x.id!==id&&!x.archived).length===0){toast('Arşivlemeden önce başka bir liste oluştur.', {type:'warning'});break;}c.archived=!c.archived;c.updatedAt=Date.now();await DB.put('collections',c);if(c.archived&&state.activeCollectionId===c.id){const next=state.collections.find(x=>x.id!==c.id&&!x.archived);if(next){state.activeCollectionId=next.id;await DB.saveSettings({activeCollectionId:next.id});}}await refreshData();toast(c.archived?'Liste arşivlendi.':'Liste arşivden çıkarıldı.');openManageCollections();break;}
+      case 'reset-collection-stats': {const c=state.collections.find(x=>x.id===id);if(!c)break;if(!confirm(`“${c.name}” listesinin öğrenme durumları ve istatistikleri sıfırlansın mı? Kelimeler silinmeyecek.`))break;const result=await DB.resetCollectionStats(id);await refreshData();toast(`${result.updated} kelimenin öğrenme durumu ve ${result.removedLogs} çalışma kaydı sıfırlandı.`);openCollectionActions(id);break;}
       case 'select-list-icon': {const form=$('#collection-form');if(form){form.elements.icon.value=el.dataset.icon;$$('.list-icon-choice',form).forEach(b=>b.classList.toggle('selected',b===el));}break;}
       case 'select-list-color': {const form=$('#collection-form');if(form){form.elements.color.value=el.dataset.color;$$('.list-color-choice',form).forEach(b=>b.classList.toggle('selected',b===el));}break;}
       case 'toggle-all-move': {const boxes=$$('#move-words-form input[name="entryIds"]');const all=boxes.every(b=>b.checked);boxes.forEach(b=>b.checked=!all);el.textContent=all?'Tümünü Seç':'Seçimi Kaldır';break;}
-      case 'delete-collection': {const c=state.collections.find(x=>x.id===id);if(!c)break;if(state.collections.length<=1||(state.activeCollectionId===id&&!state.collections.some(x=>x.id!==id&&!x.archived))){toast('Bu listeyi silmeden önce başka bir aktif liste oluştur veya arşivden çıkar.');break;}if(confirm(`“${c.name}” listesi ve içindeki ${listEntries(id).length} kelime silinsin mi? Bu işlem geri alınamaz.`)){const next=state.collections.find(x=>x.id!==id&&!x.archived)||state.collections.find(x=>x.id!==id);await DB.removeCollectionData(id);if(state.activeCollectionId===id){state.activeCollectionId=next.id;await DB.saveSettings({activeCollectionId:next.id});}await refreshData();openCollections();toast('Liste silindi.');}break;}
+      case 'delete-collection': {const c=state.collections.find(x=>x.id===id);if(!c)break;if(state.collections.length<=1||(state.activeCollectionId===id&&!state.collections.some(x=>x.id!==id&&!x.archived))){toast('Bu listeyi silmeden önce başka bir aktif liste oluştur veya arşivden çıkar.', {type:'warning'});break;}if(confirm(`“${c.name}” listesi ve içindeki ${listEntries(id).length} kelime silinsin mi? Bu işlem geri alınamaz.`)){const next=state.collections.find(x=>x.id!==id&&!x.archived)||state.collections.find(x=>x.id!==id);await DB.removeCollectionData(id);if(state.activeCollectionId===id){state.activeCollectionId=next.id;await DB.saveSettings({activeCollectionId:next.id});}await refreshData();openCollections();toast('Liste silindi.');}break;}
       case 'list-settings': openListSettings(); break;
       case 'appearance': openAppearance(); break;
       case 'sound-settings': openSoundSettings(); break;
@@ -731,10 +977,10 @@
       case 'theme': await DB.saveSettings({theme:el.dataset.theme});state.settings.theme=el.dataset.theme;setTheme(el.dataset.theme);openAppearance();break;
       case 'test-speech': speak('accomplish'); break;
       case 'export-backup': await exportBackup(); break;
-      case 'restore-backup': {const file=$('#backup-file')?.files?.[0];if(!file){toast('Önce yedek dosyasını seç.');break;} if(!confirm('Geri yükleme bu cihazdaki mevcut listeleri ve kelimeleri tamamen değiştirecek. Devam edilsin mi?'))break; try{const raw=JSON.parse(await file.text());const payload=normalizeBackupPayload(raw);await DB.restoreAll(payload);state.activeCollectionId=payload.settings?.find(x=>x.key==='activeCollectionId')?.value||payload.collections[0]?.id;closeModal();await refreshData();toast(raw.backupTime?'Android kelime defteri yedeği aktarıldı.':'Yedek geri yüklendi.');}catch(e){toast('Yedek açılamadı: '+e.message);} break;}
+      case 'restore-backup': {const file=$('#backup-file')?.files?.[0];if(!file){toast('Önce yedek dosyasını seç.', {type:'warning'});break;} if(!confirm('Geri yükleme bu cihazdaki mevcut listeleri ve kelimeleri tamamen değiştirecek. Devam edilsin mi?'))break; try{const raw=JSON.parse(await file.text());const payload=normalizeBackupPayload(raw);await DB.restoreAll(payload);state.activeCollectionId=payload.settings?.find(x=>x.key==='activeCollectionId')?.value||payload.collections[0]?.id;closeModal();await refreshData();toast(raw.backupTime?'Android kelime defteri yedeği aktarıldı.':'Yedek geri yüklendi.');}catch(e){toast('Yedek açılamadı: '+e.message, {type:'error', duration:4800});} break;}
       case 'export-csv': await exportCSV(); break;
       case 'import-csv': $('#csv-file')?.click(); break;
-      case 'import-csv-paste': { const text=$('#csv-paste')?.value||'';if(!text.trim()){toast('Önce CSV metnini yapıştır.');break;}await importCSVText(text);closeModal();break; }
+      case 'import-csv-paste': { const text=$('#csv-paste')?.value||'';if(!text.trim()){toast('Önce CSV metnini yapıştır.', {type:'warning'});break;}await importCSVText(text);closeModal();break; }
       case 'speak': speak(el.dataset.text); break;
       case 'about': openAbout(); break;
 
@@ -743,10 +989,52 @@
       case 'confirm-finish-practice': closeModal(); await finishPractice(); break;
       case 'practice-info': openModal('Alıştırma Bilgisi','<p class="muted-small">Alıştırma sırasında verdiğin cevaplar kelimelerin öğrenme durumunu günceller. Oturum tamamlandığında sonuç özeti gösterilir.</p>'); break;
       case 'reveal-card': if(state.practice){state.practice.revealed=true;renderPracticeSession();if(state.settings.autoSpeak)speak(state.practice.words[state.practice.index].word);} break;
-      case 'card-rate': {const p=state.practice,e=p?.words[p.index];if(e){if(el.dataset.rating==='hard'){const repeats=(p.repeatCounts[e.id]||0)+1;p.repeatCounts[e.id]=repeats;if(repeats>=3){p.wrong++;await updateEntryStatus(e,'hard',false);p.words=p.words.filter((item,index)=>index<=p.index||item.id!==e.id);}else{const insertAt=Math.min(p.index+3,p.words.length);p.words.splice(insertAt,0,e);}}else{p.correct++;await updateEntryStatus(e,null,true);p.words=p.words.filter((item,index)=>index<=p.index||item.id!==e.id);}await nextPracticeCard();}break;}
+      case 'card-rate': {
+        const p=state.practice, e=p?.words[p.index];
+        if(!p||p.finished||p.answerBusy||p.advancing||Date.now()<(p.advanceLockUntil||0)||!e||!p.revealed) break;
+        p.answerBusy=true;
+        $$('#main-content [data-action="card-rate"]').forEach(button=>{button.disabled=true;});
+        try {
+          if(el.dataset.rating==='hard') {
+            const repeats=(p.repeatCounts[e.id]||0)+1;
+            if(repeats>=3) {
+              await updateEntryStatus(e,'hard',false);
+              p.repeatCounts[e.id]=repeats; p.wrong++;
+              p.words=p.words.filter((item,index)=>index<=p.index||item.id!==e.id);
+            } else {
+              p.repeatCounts[e.id]=repeats;
+              const insertAt=Math.min(p.index+3,p.words.length); p.words.splice(insertAt,0,e);
+            }
+          } else {
+            await updateEntryStatus(e,null,true); p.correct++;
+            p.words=p.words.filter((item,index)=>index<=p.index||item.id!==e.id);
+          }
+          await nextPracticeCard();
+        } catch(error) {
+          p.answerBusy=false; renderPracticeSession();
+          toast('Cevap kaydedilemedi. Tekrar deneyebilirsin.', {type:'error', duration:4200});
+          console.error(error);
+        }
+        break;
+      }
       case 'speak-current': {const p=state.practice;const e=p?.words[p.index];if(e)speak(e.word);break;}
-      case 'quiz-answer': {const p=state.practice;if(!p||p.answered)break;const e=p.words[p.index];const value=el.dataset.answer;p.selected=value;p.answered=true;if(value===e.meaning){p.correct++;await updateEntryStatus(e,null,true);}else{p.wrong++;await updateEntryStatus(e,'hard',false);}renderPracticeSession();break;}
-      case 'quiz-next': await nextPracticeCard(); break;
+      case 'quiz-answer': {
+        const p=state.practice; if(!p||p.finished||p.answered||p.answerBusy||p.advancing||Date.now()<(p.advanceLockUntil||0)) break;
+        const e=p.words[p.index]; if(!e) break;
+        const value=el.dataset.answer; const correct=normalizeMeaningKey(value)===normalizeMeaningKey(e.meaning);
+        p.answerBusy=true; p.selected=value; p.answered=true;
+        try {
+          await updateEntryStatus(e,correct?null:'hard',correct);
+          if(correct) p.correct++; else p.wrong++;
+          p.answerBusy=false; renderPracticeSession();
+        } catch(error) {
+          p.answerBusy=false; p.answered=false; p.selected=null;
+          toast('Cevap kaydedilemedi. Tekrar deneyebilirsin.', {type:'error', duration:4200}); console.error(error);
+          renderPracticeSession();
+        }
+        break;
+      }
+      case 'quiz-next': { const p=state.practice; if(p && !p.finished && p.answered && !p.advancing && Date.now()>=(p.advanceLockUntil||0)) await nextPracticeCard(); break; }
       case 'practice-again': {const mode=el.dataset.mode;closeModal();await startPractice(mode);break;}
       case 'calendar-prev': state.calendarDate=new Date(state.calendarDate.getFullYear(),state.calendarDate.getMonth()-1,1);render();break;
       case 'calendar-next': state.calendarDate=new Date(state.calendarDate.getFullYear(),state.calendarDate.getMonth()+1,1);render();break;
@@ -759,7 +1047,7 @@
     const actionEl=event.target.closest('[data-action]');
     if (actionEl) {
       if (actionEl.dataset.action === 'backdrop' && actionEl !== event.target) return;
-      event.preventDefault(); await handleAction(actionEl.dataset.action,actionEl); return;
+      event.preventDefault(); try { await handleAction(actionEl.dataset.action,actionEl); } catch(error) { console.error(error); toast('İşlem tamamlanamadı. Tekrar deneyebilirsin.', {type:'error', duration:4200}); } return;
     }
     if (event.target.closest('#active-list-button')) {openCollections();return;}
     if (event.target.closest('#header-settings')) {openListSettings();return;}
@@ -776,28 +1064,47 @@
     event.preventDefault(); const form=event.target;
     try {
       if(form.id==='word-form') {
-        const fd=new FormData(form); const word=String(fd.get('word')||'').trim(); const meaning=String(fd.get('meaning')||'').trim(); const collectionId=String(fd.get('collectionId'));
-        if(!word||!meaning){toast('Kelime ve karşılık alanları zorunludur.');return;}
-        const editingId=form.dataset.id;
-        const duplicate=state.entries.find(e=>e.collectionId===collectionId && e.word.toLocaleLowerCase('en')===word.toLocaleLowerCase('en') && e.id!==editingId);
-        if(duplicate){toast('Bu kelime seçilen listede zaten bulunuyor.');return;}
-        const old=editingId?state.entries.find(e=>e.id===editingId):null;
-        const entry={...(old||{}),id:editingId||DB.id(),collectionId,word,meaning,example:String(fd.get('example')||'').trim(),color:String(fd.get('color')||COLORS[0]),wordIcon:String(fd.get('wordIcon')||old?.wordIcon||'bookmark'),type:String(fd.get('type')||''),note:String(fd.get('note')||'').trim(),synonym:String(fd.get('synonym')||'').trim(),antonym:String(fd.get('antonym')||'').trim(),hidden:old?.hidden||false,starred:old?.starred||false,score:old?.score||0,status:old?.status||'new',createdAt:old?.createdAt||Date.now(),updatedAt:Date.now(),correctCount:old?.correctCount||0,wrongCount:old?.wrongCount||0};
-        await DB.put('entries',entry);state.activeCollectionId=collectionId;closeModal();await refreshData();toast(editingId?'Kelime güncellendi.':'Kelime kaydedildi.');
+        if(form.dataset.submitting==='true') return;
+        form.dataset.submitting='true'; const submitButton=form.querySelector('[type="submit"]'); if(submitButton)submitButton.disabled=true;
+        try {
+          const fd=new FormData(form); const word=String(fd.get('word')||'').trim(); const meaning=String(fd.get('meaning')||'').trim(); const collectionId=String(fd.get('collectionId'));
+          if(!word||!meaning){toast('Kelime ve karşılık alanları zorunludur.', {type:'warning'});return;}
+          const editingId=form.dataset.id;
+          const duplicate=state.entries.find(e=>e.collectionId===collectionId && normalizeWordKey(e.word)===normalizeWordKey(word) && e.id!==editingId);
+          const old=editingId?state.entries.find(e=>e.id===editingId):null;
+          const otherListMatches=findOtherCollectionMatches(word,collectionId,editingId);
+          const otherListNotice=singleWordListWarning(word,otherListMatches);
+          const entry={...(old||{}),id:editingId||DB.id(),collectionId,word,meaning,example:String(fd.get('example')||'').trim(),color:String(fd.get('color')||COLORS[0]),wordIcon:String(fd.get('wordIcon')||old?.wordIcon||'bookmark'),type:String(fd.get('type')||''),note:String(fd.get('note')||'').trim(),synonym:String(fd.get('synonym')||'').trim(),antonym:String(fd.get('antonym')||'').trim(),hidden:old?.hidden||false,starred:old?.starred||false,score:old?.score||0,status:old?.status||'new',createdAt:old?.createdAt||Date.now(),updatedAt:Date.now(),correctCount:old?.correctCount||0,wrongCount:old?.wrongCount||0};
+          if(duplicate && editingId){toast(`Aynı kelime bu listede zaten bulunuyor. Önce mevcut kaydı düzenle.${otherListNotice?' '+otherListNotice:''}`, {type:'warning'});return;}
+          if(duplicate){
+            const mergeResult=await DB.addEntriesIfUnique(collectionId,[entry]);
+            state.activeCollectionId=collectionId;closeModal();await refreshData();
+            const message=mergeResult.merged?'Yeni karşılık mevcut kelimeye eklendi.':'Bu kelime ve karşılığı bu listede zaten var.';
+            toast(`${message}${otherListNotice?' '+otherListNotice:''}`, otherListMatches.wordCount ? {type:'warning', duration:4500} : (mergeResult.merged?'success':{type:'warning'}));
+            return;
+          }
+          const saveResult=await DB.saveEntryIfUnique(entry);
+          if(!saveResult.saved){toast(`Bu kelime seçilen listede zaten bulunuyor.${otherListNotice?' '+otherListNotice:''}`, {type:'warning'});return;}
+          state.activeCollectionId=collectionId;closeModal();await refreshData();
+          const crossListSuffix=otherListNotice ? (editingId ? ` ${otherListNotice}` : ` ${otherListNotice} Bu listeye de eklendi.`) : '';
+          toast(`${editingId?'Kelime güncellendi.':'Kelime kaydedildi.'}${crossListSuffix}`, otherListMatches.wordCount ? {type:'warning', duration:4500} : 'success');
+        } finally { if(form.isConnected){delete form.dataset.submitting;if(submitButton)submitButton.disabled=false;} }
       }
       if(form.id==='collection-form') {
-        const fd=new FormData(form);const name=String(fd.get('name')||'').trim();if(!name){toast('Liste adı gerekli.');return;}
-        const editingId=form.dataset.id;const existing=state.collections.find(c=>c.name.toLocaleLowerCase('tr-TR')===name.toLocaleLowerCase('tr-TR')&&c.id!==editingId);if(existing){toast('Bu isimde bir liste zaten var.');return;}
+        const fd=new FormData(form);const name=String(fd.get('name')||'').trim();if(!name){toast('Liste adı gerekli.', {type:'warning'});return;}
+        const editingId=form.dataset.id;const existing=state.collections.find(c=>c.name.toLocaleLowerCase('tr-TR')===name.toLocaleLowerCase('tr-TR')&&c.id!==editingId);if(existing){toast('Bu isimde bir liste zaten var.', {type:'warning'});return;}
         const old=editingId?state.collections.find(c=>c.id===editingId):null;
         const c={...(old||{}),id:editingId||DB.id(),name,icon:String(fd.get('icon')||'book-open'),color:String(fd.get('color')||LIST_COLORS[0]),wordLanguage:'en',meaningLanguage:'tr',archived:old?.archived||false,createdAt:old?.createdAt||Date.now(),updatedAt:Date.now()};
         await DB.put('collections',c);if(!c.archived){state.activeCollectionId=c.id;state.settings.activeCollectionId=c.id;await DB.saveSettings({activeCollectionId:c.id});}closeModal();await refreshData();toast(editingId?'Liste güncellendi.':'Liste oluşturuldu.');
       }
       if(form.id==='move-words-form') {
-        const fd=new FormData(form);const source=form.dataset.source;const destination=String(fd.get('destination')||'');const ids=fd.getAll('entryIds').map(String);
-        if(!ids.length){toast('Taşımak için en az bir kelime seç.');return;}
-        const moving=state.entries.filter(e=>ids.includes(e.id)&&e.collectionId===source);
-        for(const entry of moving){entry.collectionId=destination;entry.updatedAt=Date.now();await DB.put('entries',entry);}
-        state.activeCollectionId=destination;await DB.saveSettings({activeCollectionId:destination});closeModal();await refreshData();toast(`${moving.length} kelime taşındı.`);
+        const fd=new FormData(form), source=form.dataset.source, destination=String(fd.get('destination')||''), ids=[...new Set(fd.getAll('entryIds').map(String))];
+        if(!ids.length){toast('Taşımak için en az bir kelime seç.', {type:'warning'});return;}
+        if(!state.collections.some(c=>c.id===destination&&!c.archived)||destination===source){toast('Geçerli bir hedef liste seç.', {type:'warning'});return;}
+        const result=await DB.moveEntriesAtomic(source,destination,ids);
+        if(!result.moved){toast(result.duplicates?`${result.duplicates} kelime hedef listede zaten bulundu; kaynak listede bırakıldı.`:'Seçilen kelimeler bulunamadı.');return;}
+        state.activeCollectionId=destination;await DB.saveSettings({activeCollectionId:destination});closeModal();await refreshData();
+        toast(`${result.moved} kelime taşındı${result.duplicates?`; ${result.duplicates} tekrar hedef listede bulunduğu için kaynak listede bırakıldı`:''}${result.missing?`; ${result.missing} kayıt artık bulunamadı`:''}.`, result.duplicates || result.missing ? {type:'warning', duration:4200} : 'success');
       }
       if(form.id==='list-settings-form') {
         const fd=new FormData(form);state.settings.sort=String(fd.get('sort'));state.settings.hideWords=fd.has('hideWords');state.settings.hideMeanings=fd.has('hideMeanings');await DB.saveSettings({sort:state.settings.sort,hideWords:state.settings.hideWords,hideMeanings:state.settings.hideMeanings});closeModal();render();toast('Liste görünümü kaydedildi.');
@@ -805,13 +1112,13 @@
       if(form.id==='sound-form') {
         const fd=new FormData(form);state.settings.autoSpeak=fd.has('autoSpeak');state.settings.accent=String(fd.get('accent'));await DB.saveSettings({autoSpeak:state.settings.autoSpeak,accent:state.settings.accent});closeModal();render();toast('Sesletim ayarları kaydedildi.');
       }
-    } catch(err) { console.error(err);toast('İşlem tamamlanamadı: '+err.message); }
+    } catch(err) { console.error(err);toast('İşlem tamamlanamadı: '+err.message, {type:'error', duration:4200}); }
   });
 
   document.addEventListener('change', async (event) => {
     if(event.target.id==='csv-file' && event.target.files?.[0]) {
       try { await handleCSVFile(event.target.files[0]); closeModal(); }
-      catch(e){toast('CSV okunamadı: '+e.message);}
+      catch(e){toast('CSV okunamadı: '+e.message, {type:'error', duration:4200});}
     }
   });
 
@@ -830,6 +1137,7 @@
       await DB.ensureInitialData();
       const bundledSeedMarker = 'vocadil-android-backup-seed-v1';
       let seedImportSummary = null;
+      const startupWarnings = [];
       if (!(await DB.hasSeedImport(bundledSeedMarker))) {
         try {
           const seedResponse = await fetch('./data/vocadil-initial-backup.json', { cache:'no-store' });
@@ -839,7 +1147,17 @@
           if (seedResult.imported) seedImportSummary = seedResult;
         } catch (seedError) {
           console.warn('VocaDil başlangıç kelime listeleri bu açılışta aktarılamadı:', seedError);
+          startupWarnings.push('Başlangıç kelime yedeği yüklenemedi. İnternet bağlantısını kontrol edip uygulamayı yeniden aç.');
         }
+      }
+      // One-time, atomic migration for users who already imported the v0.3.x seed.
+      // If it fails, IndexedDB rolls back the migration and the existing app data stays usable.
+      try {
+        const normalization = await DB.normalizeExistingEntries('vocadil-v1.0-per-list-word-merge-v1');
+        if (normalization.merged > 0) console.info(`VocaDil: ${normalization.merged} aynı-liste kelime tekrarı güvenli biçimde birleştirildi.`);
+      } catch (normalizationError) {
+        console.warn('VocaDil mevcut liste kayıtları normalleştirilemedi; mevcut veriler korunuyor:', normalizationError);
+        startupWarnings.push('Önceki sürümden gelen bazı kayıtlar düzenlenemedi. Mevcut veriler korundu; uygulamayı yeniden açarak tekrar deneyebilirsin.');
       }
       const [collections,entries,logs,settings]=await Promise.all([DB.getAll('collections'),DB.getAll('entries'),DB.getAll('logs'),DB.getSettings()]);
       state.collections=collections;state.entries=entries;state.logs=logs;state.settings=settings;state.activeCollectionId=settings.activeCollectionId||collections[0]?.id;
@@ -848,8 +1166,12 @@
       render();
       await hideBootSplash();
       if ('serviceWorker' in navigator && (location.protocol==='https:' || location.hostname==='localhost')) {
-        navigator.serviceWorker.register('./sw.js').catch(err=>console.warn('Service Worker kaydı başarısız:',err));
+        navigator.serviceWorker.register('./sw.js').catch(err=>{
+          console.warn('Service Worker kaydı başarısız:',err);
+          toast('Çevrimdışı kullanım için uygulama önbelleği kurulamadı. İnternet bağlantısını kontrol et.', {type:'warning', duration:4800});
+        });
       }
+      startupWarnings.forEach(message => toast(message, {type:'warning', duration:5200}));
       if (seedImportSummary && seedImportSummary.entriesAdded) {
         toast(`${seedImportSummary.collectionsAdded} liste ve ${seedImportSummary.entriesAdded.toLocaleString('tr-TR')} kelime yedeğinden aktarıldı.`);
       }
