@@ -356,7 +356,7 @@
   }
 
   function render() {
-    document.body.classList.remove('in-practice');
+    document.body.classList.remove('in-practice','in-match-practice');
     document.body.classList.toggle('on-practice-tab', state.tab === 'practice');
     updateHeader();
     const main = $('#main-content');
@@ -646,12 +646,13 @@
       return `<button class="match-tile match-meaning ${matched?'is-matched':''} ${selected?'is-selected':''} ${mismatch?'is-mismatch':''}" data-action="match-select" data-side="meaning" data-id="${escapeHTML(item.id)}" ${matched||p.answerBusy||p.matchResolving?'disabled':''} aria-pressed="${selected}">${escapeHTML(item.meaning)}${matched?`<span class="match-tick">${icon('check',16)}</span>`:''}</button>`;
     }).join('');
     const footer = complete ? `<div class="match-round-complete"><button class="primary-button" data-action="${finalRound?'finish-match':'match-next-round'}">Devam</button></div>` : '';
-    $('#main-content').innerHTML = `${practiceTop(p,p.words.length)}<section class="practice-workspace match-workspace"><div class="practice-mode-label">${icon('puzzle',17)} Kelime Eşleştirme</div><div class="match-board"><div class="match-column"><h3>İngilizce</h3>${wordTiles}</div><div class="match-column"><h3>Türkçe</h3>${meaningTiles}</div></div>${footer}</section>`;
+    $('#main-content').innerHTML = `${practiceTop(p,p.words.length)}<section class="practice-workspace match-workspace"><div class="practice-mode-label">${icon('puzzle',18)} Kelime Eşleştirme</div><div class="match-board"><div class="match-column" role="group" aria-label="İngilizce kelimeler">${wordTiles}</div><div class="match-column" role="group" aria-label="Türkçe karşılıklar">${meaningTiles}</div></div>${footer}</section>`;
   }
 
   function renderPracticeSession() {
     const p=state.practice; if (!p) { render(); return; }
     document.body.classList.add('in-practice');
+    document.body.classList.toggle('in-match-practice', p.mode==='match');
     updateHeader();
     const main=$('#main-content');
     if (p.mode==='match') { renderMatchSession(p); return; }
@@ -728,7 +729,7 @@
       <img src="./icons/icon-192.png" alt="VocaDil" class="about-icon">
       <h2>VocaDil</h2>
       <p class="about-credit">Developed by Emircan for Yaren <span>❤️</span></p>
-      <div class="about-version">v1.2</div>
+      <div class="about-version">v1.3</div>
     </div>`,{sheet:true,extraClass:'about-modal'});
   }
 

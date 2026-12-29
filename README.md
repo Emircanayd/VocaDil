@@ -1,17 +1,24 @@
-# VocaDil v1.2 — iPhone ve iPad PWA
+# VocaDil v1.3 — iPhone ve iPad PWA
 
-## v1.2 — açılış, eşleştirme ve geliştirici penceresi
+## v1.3 — açılış, eşleştirme ve görünüm son düzeltmeleri
 
-- Açılış animasyonu ilk ekran çiziminden sonra başlar. Böylece başlangıçta veritabanı ve dosya yükleme işleri devam ederken animasyonun ilk karesinin takılması azaltılır.
-- Açılış arka planındaki geniş karışım katmanları sadeleştirildi; animasyonlar ağırlıklı olarak `transform` ve `opacity` üzerinden çalışır. Kitap sayfası bir kez, yumuşak bir açılma hareketiyle son konumuna gelir. `prefers-reduced-motion` tercihi korunur.
-- Kelime Eşleştirme kutucukları belirgin biçimde büyütüldü; yaklaşık 4:3 oranlı, daha geniş dokunma alanlı kartlar kullanılır.
-- Eşleştirme turu tamamlandığında tamamlanma cümlesi ve yönlendirme metni gösterilmez. Yalnızca `Devam` düğmesi görünür; son turda aynı düğme sonuç ekranını açar.
-- Geliştirici bilgisi penceresi, Görünüm ve Tema penceresiyle aynı kaydırılabilir alt panel yapısına geçirildi. Standart başlık ve kapatma düğmesi kullanılır.
-- Görünen sürüm `v1.2`; Service Worker önbellek anahtarı `vocadil-shell-v1.2-smooth-launch-match-sheet` olarak güncellendi.
-- IndexedDB adı/sürümü, tablo yapısı, kişisel veriler, başlangıç yedeği, kelime/alıştırma puanlama mantığı ve GitHub Pages workflow'u değiştirilmedi.
+- Kitap açılış ekranındaki sayfa çevirme animasyonu, ilk açılış gecikmesinden bağımsız olarak CSS üzerinden hemen başlar ve uygulama veritabanı hazırlanırken de yumuşak biçimde devam eder. Önceki sürekli sayfa çevirme davranışı geri getirildi.
+- Kelime Eşleştirme ekranında İngilizce/Türkçe sütun başlıkları kaldırıldı; anlamlı erişilebilir grup etiketleri korundu.
+- Eşleştirme kutuları yeniden düzenlendi: beş satır iki sütun halinde cihazın kullanılabilir ekran yüksekliğine sığar. 4:3 büyük kutular kaldırıldı; yazı boyutu, satır aralığı ve dokunma alanı iPhone 12 ve iPad ölçülerine göre dengelendi.
+- Eşleştirme oturumu kendi ekran alanında sabitlenir; kartlar ve devam düğmesi görünürken sayfa kaydırması oluşmaz. Kısa ekranlarda kart aralıkları ve düğme boyu otomatik sıkıştırılır.
+- Liste görünümündeki select kontrollerinde yerel işletim sistemi okunun farklı konumlarda görünmesi kaldırıldı; tek tip, ortalanmış aşağı ok kullanılır.
+- Uygulama Hakkında penceresindeki sert renkli dikdörtgen kaldırıldı. Renk atmosferi alt panelin tamamına yumuşak biçimde dağıtıldı; simge ve metinler aynı düzen içinde korunur.
+- Görünen uygulama sürümü `v1.3`; Service Worker önbellek anahtarı `vocadil-shell-v1.3-bookflip-match-fit-about-blend` olarak güncellendi.
+- IndexedDB adı/sürümü, tablo yapısı, kişisel veriler, başlangıç yedeği, liste/alıştırma kayıtları ve puanlama mantığı değiştirilmedi.
 
+## v1.2 — önceki sürüm notları
 
-VocaDil, kişisel İngilizce kelime listelerini kaydetmek, tekrar etmek ve öğrenme ilerlemesini takip etmek için hazırlanmış çevrimdışı odaklı bir web uygulamasıdır. iPhone ve iPad'de Safari üzerinden açılıp Ana Ekran'a eklenebilir.
+- Açılış animasyonu ilk ekran çiziminden sonra başlatılacak şekilde düzenlenmişti.
+- Açılış arka planındaki geniş karışım katmanları sadeleştirilmiş; animasyonlar ağırlıklı olarak `transform` ve `opacity` üzerinden çalışacak şekilde hafifletilmişti.
+- Kelime Eşleştirme kutucukları yaklaşık 4:3 oranında büyütülmüştü. Bu yerleşim, v1.3'te iPhone 12 ve iPad ekranlarına daha iyi sığacak şekilde yeniden dengelendi.
+- Eşleştirme turu tamamlandığında yalnızca `Devam` düğmesi gösterilmişti; son turda aynı düğme sonuç ekranını açıyordu.
+- Geliştirici bilgisi penceresi, Görünüm ve Tema penceresiyle aynı kaydırılabilir alt panel yapısına geçirilmişti.
+- v1.2 Service Worker önbellek anahtarı `vocadil-shell-v1.2-smooth-launch-match-sheet` idi; v1.3 bu anahtarı yeniler.
 
 ## Yayınlama yöntemi
 
@@ -39,14 +46,14 @@ Proje, GitHub Actions + GitHub Pages akışını kullanır. `.github/workflows/d
 
 ## Verilerin korunması
 
-Kelime kayıtları `kelime-defterim-pwa` adlı mevcut IndexedDB veritabanında saklanır. Bu v1.2 güncellemesi veritabanını silmez veya yeniden oluşturmaz. `data/vocadil-initial-backup.json` başlangıç yedeği aynı kalır. Bir kez tamamlanmış aktarım yeniden çalıştırılmaz; temiz kurulumda aynı-liste birebir tekrarlar birleştirilerek içe alınır. Böylece kişisel kelime listeleri ve çalışma geçmişi korunur. Yine de güncellemeden önce uygulamadaki **Profil → Yedekle ve Geri Yükle → Yedek Oluştur** seçeneğiyle JSON yedeği alınması önerilir.
+Kelime kayıtları `kelime-defterim-pwa` adlı mevcut IndexedDB veritabanında saklanır. Bu v1.3 güncellemesi veritabanını silmez veya yeniden oluşturmaz. `data/vocadil-initial-backup.json` başlangıç yedeği aynı kalır. Bir kez tamamlanmış aktarım yeniden çalıştırılmaz; temiz kurulumda aynı-liste birebir tekrarlar birleştirilerek içe alınır. Böylece kişisel kelime listeleri ve çalışma geçmişi korunur. Yine de güncellemeden önce uygulamadaki **Profil → Yedekle ve Geri Yükle → Yedek Oluştur** seçeneğiyle JSON yedeği alınması önerilir.
 
 ## Güncelleme ve yayınlama
 
 1. ZIP'i geçici bir klasöre çıkartın.
 2. ZIP içindeki dosyaları mevcut yerel `VocaDil` repo klasörünün köküne kopyalayın ve aynı adlı dosyaların üzerine yazın.
 3. Yerel repodaki `.git` klasörünü silmeyin veya değiştirmeyin.
-4. GitHub Desktop'ta **Changes** listesini kontrol edin, `VocaDil v1.2 - smoother launch and matching UI` mesajıyla commit oluşturun.
+4. GitHub Desktop'ta **Changes** listesini kontrol edin, `VocaDil v1.3 - book page flip and matching layout refinement` mesajıyla commit oluşturun.
 5. **Push origin** yapın.
 6. GitHub → **Actions** bölümünde `VocaDil PWA Yayınla` işinin yeşil tik ile tamamlandığını doğrulayın.
 7. `https://emircanayd.github.io/VocaDil/` adresini iPhone/iPad Safari'de açın. Çevrimdışı kullanım için ilk açılışın internet bağlantısı açıkken tamamlanması gerekir.
