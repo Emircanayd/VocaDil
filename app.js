@@ -645,7 +645,7 @@
       const mismatch = p.mismatch && p.mismatch.meaningId === item.id;
       return `<button class="match-tile match-meaning ${matched?'is-matched':''} ${selected?'is-selected':''} ${mismatch?'is-mismatch':''}" data-action="match-select" data-side="meaning" data-id="${escapeHTML(item.id)}" ${matched||p.answerBusy||p.matchResolving?'disabled':''} aria-pressed="${selected}">${escapeHTML(item.meaning)}${matched?`<span class="match-tick">${icon('check',16)}</span>`:''}</button>`;
     }).join('');
-    const footer = complete ? `<div class="match-round-complete"><strong>${roundWords.length} eşleşme tamamlandı.</strong><button class="primary-button" data-action="${finalRound?'finish-match':'match-next-round'}">${finalRound?'Sonuçları Gör':'Sonraki 5 kelime'} ${icon('arrow-right',18)}</button></div>` : `<p class="match-hint">Önce İngilizce kelimeyi, ardından doğru Türkçe karşılığını seç.</p>`;
+    const footer = complete ? `<div class="match-round-complete"><button class="primary-button" data-action="${finalRound?'finish-match':'match-next-round'}">Devam</button></div>` : '';
     $('#main-content').innerHTML = `${practiceTop(p,p.words.length)}<section class="practice-workspace match-workspace"><div class="practice-mode-label">${icon('puzzle',17)} Kelime Eşleştirme</div><div class="match-board"><div class="match-column"><h3>İngilizce</h3>${wordTiles}</div><div class="match-column"><h3>Türkçe</h3>${meaningTiles}</div></div>${footer}</section>`;
   }
 
@@ -725,12 +725,11 @@
 
   function openAbout() {
     openModal('Uygulama Hakkında', `<div class="about-panel cyber-about">
-      <button class="about-close-button" data-action="close-modal" aria-label="Kapat">${icon('x',19)}</button>
       <img src="./icons/icon-192.png" alt="VocaDil" class="about-icon">
       <h2>VocaDil</h2>
       <p class="about-credit">Developed by Emircan for Yaren <span>❤️</span></p>
-      <div class="about-version">v1.1</div>
-    </div>`,{sheet:true,bareHeader:true,extraClass:'about-modal'});
+      <div class="about-version">v1.2</div>
+    </div>`,{sheet:true,extraClass:'about-modal'});
   }
 
   async function downloadBlob(blob, filename) {
@@ -1239,7 +1238,10 @@
     await new Promise(resolve=>setTimeout(resolve,Math.max(0,1550-elapsed)));
     $('#app').hidden=false;
     const splash=$('#boot-splash');
-    if(splash){splash.classList.add('is-leaving');setTimeout(()=>splash.remove(),420);}
+    if(splash){
+      splash.classList.add('is-leaving');
+      setTimeout(()=>{splash.remove();document.body.classList.remove('is-booting');},440);
+    } else document.body.classList.remove('is-booting');
   }
 
   async function init() {

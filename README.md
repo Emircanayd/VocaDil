@@ -1,4 +1,15 @@
-# VocaDil v1.1 — iPhone ve iPad PWA
+# VocaDil v1.2 — iPhone ve iPad PWA
+
+## v1.2 — açılış, eşleştirme ve geliştirici penceresi
+
+- Açılış animasyonu ilk ekran çiziminden sonra başlar. Böylece başlangıçta veritabanı ve dosya yükleme işleri devam ederken animasyonun ilk karesinin takılması azaltılır.
+- Açılış arka planındaki geniş karışım katmanları sadeleştirildi; animasyonlar ağırlıklı olarak `transform` ve `opacity` üzerinden çalışır. Kitap sayfası bir kez, yumuşak bir açılma hareketiyle son konumuna gelir. `prefers-reduced-motion` tercihi korunur.
+- Kelime Eşleştirme kutucukları belirgin biçimde büyütüldü; yaklaşık 4:3 oranlı, daha geniş dokunma alanlı kartlar kullanılır.
+- Eşleştirme turu tamamlandığında tamamlanma cümlesi ve yönlendirme metni gösterilmez. Yalnızca `Devam` düğmesi görünür; son turda aynı düğme sonuç ekranını açar.
+- Geliştirici bilgisi penceresi, Görünüm ve Tema penceresiyle aynı kaydırılabilir alt panel yapısına geçirildi. Standart başlık ve kapatma düğmesi kullanılır.
+- Görünen sürüm `v1.2`; Service Worker önbellek anahtarı `vocadil-shell-v1.2-smooth-launch-match-sheet` olarak güncellendi.
+- IndexedDB adı/sürümü, tablo yapısı, kişisel veriler, başlangıç yedeği, kelime/alıştırma puanlama mantığı ve GitHub Pages workflow'u değiştirilmedi.
+
 
 VocaDil, kişisel İngilizce kelime listelerini kaydetmek, tekrar etmek ve öğrenme ilerlemesini takip etmek için hazırlanmış çevrimdışı odaklı bir web uygulamasıdır. iPhone ve iPad'de Safari üzerinden açılıp Ana Ekran'a eklenebilir.
 
@@ -28,14 +39,14 @@ Proje, GitHub Actions + GitHub Pages akışını kullanır. `.github/workflows/d
 
 ## Verilerin korunması
 
-Kelime kayıtları `kelime-defterim-pwa` adlı mevcut IndexedDB veritabanında saklanır. Bu v1.1 paketi veritabanını silmez veya yeniden oluşturmaz. `data/vocadil-initial-backup.json` başlangıç yedeği aynı kalır. Bir kez tamamlanmış aktarım yeniden çalıştırılmaz; temiz kurulumda aynı-liste birebir tekrarlar birleştirilerek içe alınır. Böylece kişisel kelime listeleri ve çalışma geçmişi korunur. Yine de güncellemeden önce uygulamadaki **Profil → Yedekle ve Geri Yükle → Yedek Oluştur** seçeneğiyle JSON yedeği alınması önerilir.
+Kelime kayıtları `kelime-defterim-pwa` adlı mevcut IndexedDB veritabanında saklanır. Bu v1.2 güncellemesi veritabanını silmez veya yeniden oluşturmaz. `data/vocadil-initial-backup.json` başlangıç yedeği aynı kalır. Bir kez tamamlanmış aktarım yeniden çalıştırılmaz; temiz kurulumda aynı-liste birebir tekrarlar birleştirilerek içe alınır. Böylece kişisel kelime listeleri ve çalışma geçmişi korunur. Yine de güncellemeden önce uygulamadaki **Profil → Yedekle ve Geri Yükle → Yedek Oluştur** seçeneğiyle JSON yedeği alınması önerilir.
 
 ## Güncelleme ve yayınlama
 
 1. ZIP'i geçici bir klasöre çıkartın.
 2. ZIP içindeki dosyaları mevcut yerel `VocaDil` repo klasörünün köküne kopyalayın ve aynı adlı dosyaların üzerine yazın.
 3. Yerel repodaki `.git` klasörünü silmeyin veya değiştirmeyin.
-4. GitHub Desktop'ta **Changes** listesini kontrol edin, `VocaDil v1.1 - matching practice and usability updates` mesajıyla commit oluşturun.
+4. GitHub Desktop'ta **Changes** listesini kontrol edin, `VocaDil v1.2 - smoother launch and matching UI` mesajıyla commit oluşturun.
 5. **Push origin** yapın.
 6. GitHub → **Actions** bölümünde `VocaDil PWA Yayınla` işinin yeşil tik ile tamamlandığını doğrulayın.
 7. `https://emircanayd.github.io/VocaDil/` adresini iPhone/iPad Safari'de açın. Çevrimdışı kullanım için ilk açılışın internet bağlantısı açıkken tamamlanması gerekir.

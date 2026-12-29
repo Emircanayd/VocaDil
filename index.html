@@ -16,7 +16,7 @@
   <link rel="stylesheet" href="./styles.css">
   <title>VocaDil</title>
 </head>
-<body>
+<body class="is-booting">
   <div id="boot-splash" class="boot-splash" aria-label="VocaDil yükleniyor">
     <div class="splash-content">
       <div class="book-loader" aria-hidden="true">
@@ -27,10 +27,24 @@
         <div class="book-spine"></div>
       </div>
       <div class="splash-brand">VocaDil</div>
-      <div class="splash-caption">v1.1</div>
+      <div class="splash-caption">v1.2</div>
       <div class="splash-credit">Developed by Emircan for Yaren <span>❤️</span></div>
     </div>
   </div>
+
+  <!-- Start the splash motion before the application scripts are parsed. -->
+  <script>
+    (() => {
+      const splash = document.getElementById('boot-splash');
+      if (!splash) return;
+      if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+      const start = () => requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (splash.isConnected) splash.classList.add('is-animating');
+      }));
+      if ('requestAnimationFrame' in window) start();
+      else splash.classList.add('is-animating');
+    })();
+  </script>
 
   <div id="app" class="app-shell" hidden>
     <header class="topbar">
@@ -62,7 +76,7 @@
   <div id="modal-root"></div>
   <div id="toast-root" class="toast-root" aria-live="polite"></div>
   <div id="print-root" aria-hidden="true"></div>
-  <script src="./db.js"></script>
-  <script src="./app.js"></script>
+  <script defer src="./db.js"></script>
+  <script defer src="./app.js"></script>
 </body>
 </html>
