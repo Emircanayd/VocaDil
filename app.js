@@ -27,7 +27,35 @@
     activeCollectionId: 'default-collection', filter: 'all', search: '', searchOpen: false,
     practice: null, calendarDate: new Date(), modal: null, navTransition: null, wordRenderRows: []
   };
-  let wordListObserver = null;
+  let wordListVirtualizer = null;
+  let searchRenderTimer = 0;
+  const wordRowHeightCache = new Map();
+  const WORD_ROW_ESTIMATED_HEIGHT = 83;
+  const WORD_ROW_GAP = 3;
+  const WORD_LIST_OVERSCAN_PX = 640;
+  const tabViewCache = new Map();
+  const tabScrollCache = new Map();
+  let tabPrewarmScheduled = false;
+  const entriesByCollection = new Map();
+  const entryCountsByCollection = new Map();
+  const EMPTY_ENTRIES = Object.freeze([]);
+  const WORD_COLLATOR = new Intl.Collator('en', { sensitivity: 'base' });
+
+  function rebuildEntryIndex() {
+    entriesByCollection.clear();
+    entryCountsByCollection.clear();
+    for (const entry of state.entries) {
+      let rows = entriesByCollection.get(entry.collectionId);
+      if (!rows) {
+        entriesByCollection.set(entry.collectionId, rows = []);
+        entryCountsByCollection.set(entry.collectionId, { visible: 0, hidden: 0 });
+      }
+      rows.push(entry);
+      const counts = entryCountsByCollection.get(entry.collectionId);
+      if (entry.hidden) counts.hidden++;
+      else counts.visible++;
+    }
+  }
 
   const escapeHTML = (value='') => String(value).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const normalizeWordKey = value => String(value ?? '').trim().normalize('NFC').replace(/\s+/g,' ').toLocaleLowerCase('en-US');
@@ -138,7 +166,22 @@
   function wordIcon(_value,size=21) { return icon('bookmark',size); }
   function dateLabel(value) { return formatShortDate(value); }
   const activeCollection = () => state.collections.find(c => c.id === state.activeCollectionId) || state.collections[0];
-  const listEntries = (collectionId = state.activeCollectionId) => state.entries.filter(e => e.collectionId === collectionId);
+  const listEntries = (collectionId = state.activeCollectionId) => entriesByCollection.get(collectionId) || EMPTY_ENTRIES;
+  const countListEntries = (collectionId = state.activeCollectionId, hidden = false) => entryCountsByCollection.get(collectionId)?.[hidden ? 'hidden' : 'visible'] || 0;
+  const wordRowHeightKey = entry => `${entry.id}\u0000${entry.word}\u0000${entry.meaning}\u0000${entry.type || ''}\u0000${state.settings.hideWords ? 1 : 0}\u0000${state.settings.hideMeanings ? 1 : 0}`;
+  const getTabView = (tab = state.tab) => {
+    let view = tabViewCache.get(tab);
+    if (!view) {
+      view = document.createElement('div');
+      view.className = 'tab-view';
+      view.dataset.tabView = tab;
+      view.hidden = true;
+      $('#main-content').appendChild(view);
+      tabViewCache.set(tab, view);
+    }
+    return view;
+  };
+  const activePageHost = () => { const host = getTabView(state.tab); host.hidden = false; return host; };
   const rand = (items) => [...items].sort(() => Math.random() - .5);
   const formatDate = (date) => new Intl.DateTimeFormat('tr-TR',{day:'numeric',month:'long',year:'numeric'}).format(date);
   const formatShortDate = (value) => formatDate(new Date(value || Date.now()));
@@ -182,12 +225,25 @@
 
   function updateHeader() {
     const col = activeCollection();
-    $('#active-list-name').textContent = col?.name || 'VocaDil';
-    $('#active-list-icon').innerHTML = collectionIcon(col?.icon || 'book-open',22);
-    $('#active-list-button').style.setProperty('--list-accent', col?.color || '#287da0');
+    const name = col?.name || 'VocaDil';
+    const iconName = col?.icon || 'book-open';
+    const accent = col?.color || '#287da0';
+    const nameNode = $('#active-list-name');
+    const iconNode = $('#active-list-icon');
+    const listButton = $('#active-list-button');
+    if (nameNode.textContent !== name) nameNode.textContent = name;
+    if (iconNode.dataset.icon !== iconName) {
+      iconNode.dataset.icon = iconName;
+      iconNode.innerHTML = collectionIcon(iconName,22);
+    }
+    if (listButton.style.getPropertyValue('--list-accent') !== accent) listButton.style.setProperty('--list-accent', accent);
     $('#header-settings').style.display = state.tab === 'words' ? '' : 'none';
     $('#header-search').style.display = state.tab === 'words' ? '' : 'none';
-    $$('.nav-item').forEach(button => { button.classList.toggle('active', button.dataset.tab === state.tab); const target=$('.nav-symbol',button); if(target) target.innerHTML=icon(target.dataset.icon||'book-open',24); });
+    $$('.nav-item').forEach(button => {
+      button.classList.toggle('active', button.dataset.tab === state.tab);
+      const target = $('.nav-symbol', button);
+      if (target && !target.firstElementChild) target.innerHTML = icon(target.dataset.icon || 'book-open', 24);
+    });
   }
 
   function visibleEntries() {
@@ -201,8 +257,8 @@
     const sort = state.settings.sort || 'newest';
     rows.sort((a,b) => {
       if (sort === 'oldest') return (a.createdAt||0)-(b.createdAt||0);
-      if (sort === 'az') return a.word.localeCompare(b.word,'en',{sensitivity:'base'});
-      if (sort === 'za') return b.word.localeCompare(a.word,'en',{sensitivity:'base'});
+      if (sort === 'az') return WORD_COLLATOR.compare(a.word,b.word);
+      if (sort === 'za') return WORD_COLLATOR.compare(b.word,a.word);
       if (sort === 'score') return (b.score||0)-(a.score||0);
       return (b.createdAt||0)-(a.createdAt||0);
     });
@@ -222,8 +278,7 @@
     if (!col) return '<div class="empty-state"><h3>Kelime defterin hazırlanıyor</h3></div>';
     const list = visibleEntries();
     state.wordRenderRows = list;
-    const total = state.filter === 'hidden' ? listEntries().filter(e=>e.hidden).length : listEntries().filter(e=>!e.hidden).length;
-    const firstPaintCount = Math.min(list.length, Math.max(180, Math.ceil((window.scrollY + window.innerHeight * 1.5) / 68)));
+    const total = countListEntries(state.activeCollectionId, state.filter === 'hidden');
     let html = '';
     if (state.searchOpen) {
       html += `<div class="word-toolbar"><input id="word-search" class="search-field" type="search" placeholder="Kelime veya anlam ara..." value="${escapeHTML(state.search)}" autocomplete="off"><button class="icon-button" data-action="clear-search" aria-label="Aramayı temizle">×</button></div>`;
@@ -234,56 +289,172 @@
     } else if (!list.length) {
       html += `<div class="empty-state"><div class="empty-icon">⌕</div><h3>Kelime bulunamadı</h3><p>Bu filtrede gösterilecek kelime yok. Başka bir filtre deneyebilirsin.</p></div>`;
     } else {
-      html += `<div class="muted-small" style="margin:2px 4px 10px">${list.length} kelime${list.length===1?'':' '} gösteriliyor</div><div class="word-list" data-rendered="${firstPaintCount}">${list.slice(0,firstPaintCount).map(renderWordRow).join('')}${list.length>firstPaintCount?'<div class="word-list-sentinel" aria-hidden="true"></div>':''}</div>`;
+      html += `<div class="muted-small" style="margin:2px 4px 10px">${list.length} kelime${list.length===1?'':' '} gösteriliyor</div><div class="word-list" data-virtual-list><div class="word-list-spacer word-list-spacer--top" aria-hidden="true"></div><div class="word-list-window"></div><div class="word-list-spacer word-list-spacer--bottom" aria-hidden="true"></div></div>`;
     }
     html += `<button class="fab no-print" data-action="add-word" aria-label="Kelime ekle">${icon('plus',28)}</button>`;
     return html;
   }
 
-  function setupWordListProgressiveRender() {
-    if (wordListObserver) { wordListObserver.disconnect(); wordListObserver = null; }
-    const container = $('.word-list');
-    const sentinel = $('.word-list-sentinel', container || document);
-    if (!container || !sentinel) return;
+  function buildWordHeightPrefix(rows, rowGap = WORD_ROW_GAP) {
+    const prefix = new Float64Array(rows.length + 1);
+    for (let i = 0; i < rows.length; i++) {
+      prefix[i + 1] = prefix[i] + (wordRowHeightCache.get(wordRowHeightKey(rows[i])) || WORD_ROW_ESTIMATED_HEIGHT) + (i < rows.length - 1 ? rowGap : 0);
+    }
+    return prefix;
+  }
 
-    let index = Number(container.dataset.rendered || container.querySelectorAll('.word-row').length);
-    const rows = state.wordRenderRows;
-    const appendBatch = () => {
-      const next = rows.slice(index, index + 160);
-      if (!next.length) { sentinel.remove(); wordListObserver?.disconnect(); wordListObserver = null; return; }
-      const holder = document.createElement('div');
-      holder.innerHTML = next.map(renderWordRow).join('');
-      const fragment = document.createDocumentFragment();
-      while (holder.firstChild) fragment.appendChild(holder.firstChild);
-      container.insertBefore(fragment, sentinel);
-      index += next.length;
-      container.dataset.rendered = String(index);
-      if (index >= rows.length) {
-        sentinel.remove();
-        wordListObserver?.disconnect();
-        wordListObserver = null;
+  function wordIndexAtOffset(prefix, offset) {
+    const count = prefix.length - 1;
+    if (!count || offset <= 0) return 0;
+    let low = 0, high = count;
+    while (low < high) {
+      const middle = (low + high) >>> 1;
+      if (prefix[middle + 1] <= offset) low = middle + 1;
+      else high = middle;
+    }
+    return Math.min(count - 1, low);
+  }
+
+  function disposeWordListVirtualizer() {
+    const virtualizer = wordListVirtualizer;
+    if (!virtualizer) return;
+    if (virtualizer.attached) {
+      window.removeEventListener('scroll', virtualizer.onScroll);
+      window.removeEventListener('resize', virtualizer.onResize);
+    }
+    if (virtualizer.frame) cancelAnimationFrame(virtualizer.frame);
+    wordListVirtualizer = null;
+  }
+
+  function scheduleWordListVirtualRender(virtualizer, force = false) {
+    if (!virtualizer || virtualizer !== wordListVirtualizer || virtualizer.paused) return;
+    virtualizer.force ||= force;
+    if (virtualizer.frame) return;
+    virtualizer.frame = requestAnimationFrame(() => {
+      virtualizer.frame = 0;
+      const shouldForce = virtualizer.force;
+      virtualizer.force = false;
+      renderWordListVirtualWindow(virtualizer, shouldForce);
+    });
+  }
+
+  function renderWordListVirtualWindow(virtualizer, force = false) {
+    if (!virtualizer || virtualizer !== wordListVirtualizer || !virtualizer.container.isConnected || virtualizer.host.hidden || virtualizer.paused) return;
+    const { container, rows, topSpacer, windowElement, bottomSpacer } = virtualizer;
+    const width = container.clientWidth;
+    const rowGap = Number.parseFloat(getComputedStyle(windowElement).rowGap) || WORD_ROW_GAP;
+    if ((virtualizer.width && Math.abs(width - virtualizer.width) > 1) || Math.abs(rowGap - virtualizer.rowGap) > 0.5) {
+      wordRowHeightCache.clear();
+      virtualizer.rowGap = rowGap;
+      virtualizer.prefix = buildWordHeightPrefix(rows, virtualizer.rowGap);
+      virtualizer.start = -1;
+      virtualizer.end = -1;
+    }
+    virtualizer.width = width;
+
+    const listTop = container.getBoundingClientRect().top + window.scrollY;
+    const localTop = Math.max(0, window.scrollY - listTop);
+    const viewportBottom = localTop + window.innerHeight;
+    const oldPrefix = virtualizer.prefix;
+    const anchorIndex = wordIndexAtOffset(oldPrefix, localTop);
+    const start = Math.max(0, wordIndexAtOffset(oldPrefix, Math.max(0, localTop - WORD_LIST_OVERSCAN_PX)));
+    const end = Math.min(rows.length, wordIndexAtOffset(oldPrefix, viewportBottom + WORD_LIST_OVERSCAN_PX) + 1);
+    if (!force && start === virtualizer.start && end === virtualizer.end) return;
+
+    windowElement.innerHTML = rows.slice(start, end).map(renderWordRow).join('');
+    topSpacer.style.height = `${oldPrefix[start]}px`;
+    bottomSpacer.style.height = `${Math.max(0, oldPrefix[rows.length] - oldPrefix[end] + (end < rows.length ? virtualizer.rowGap : 0))}px`;
+    virtualizer.start = start;
+    virtualizer.end = end;
+
+    let heightsChanged = false;
+    const rendered = windowElement.children;
+    for (let i = 0; i < rendered.length; i++) {
+      const entry = rows[start + i];
+      const height = rendered[i].getBoundingClientRect().height;
+      if (!height) continue;
+      const key = wordRowHeightKey(entry);
+      const previous = wordRowHeightCache.get(key) || WORD_ROW_ESTIMATED_HEIGHT;
+      if (Math.abs(previous - height) > 0.5) {
+        wordRowHeightCache.set(key, height);
+        heightsChanged = true;
       }
-    };
+    }
+    if (heightsChanged) {
+      const nextPrefix = buildWordHeightPrefix(rows, virtualizer.rowGap);
+      const scrollAdjustment = nextPrefix[anchorIndex] - oldPrefix[anchorIndex];
+      virtualizer.prefix = nextPrefix;
+      topSpacer.style.height = `${nextPrefix[start]}px`;
+      bottomSpacer.style.height = `${Math.max(0, nextPrefix[rows.length] - nextPrefix[end] + (end < rows.length ? virtualizer.rowGap : 0))}px`;
+      if (Math.abs(scrollAdjustment) > 0.5) window.scrollTo(0, Math.max(0, window.scrollY + scrollAdjustment));
+    }
+  }
 
-    if (!('IntersectionObserver' in window)) {
-      while (index < rows.length) appendBatch();
+  function setupWordListVirtualizer(host) {
+    const container = $('.word-list[data-virtual-list]', host || document);
+    if (!container) { disposeWordListVirtualizer(); return; }
+    if (wordListVirtualizer?.container === container) {
+      resumeWordListVirtualizer(host);
       return;
     }
-    wordListObserver = new IntersectionObserver((entries) => {
-      if (entries.some(entry => entry.isIntersecting)) appendBatch();
-    }, { root: null, rootMargin: '1400px 0px', threshold: 0 });
-    wordListObserver.observe(sentinel);
+    disposeWordListVirtualizer();
+    const windowElement = $('.word-list-window', container);
+    const rowGap = Number.parseFloat(getComputedStyle(windowElement).rowGap) || WORD_ROW_GAP;
+    const virtualizer = {
+      container,
+      host: host || container.closest('.tab-view') || container.parentElement,
+      rows: state.wordRenderRows,
+      topSpacer: $('.word-list-spacer--top', container),
+      windowElement,
+      bottomSpacer: $('.word-list-spacer--bottom', container),
+      prefix: buildWordHeightPrefix(state.wordRenderRows, rowGap),
+      start: -1,
+      end: -1,
+      width: container.clientWidth,
+      rowGap,
+      frame: 0,
+      force: false,
+      attached: false,
+      paused: false
+    };
+    virtualizer.onScroll = () => scheduleWordListVirtualRender(virtualizer);
+    virtualizer.onResize = () => scheduleWordListVirtualRender(virtualizer, true);
+    wordListVirtualizer = virtualizer;
+    resumeWordListVirtualizer(virtualizer.host);
+  }
+
+  function resumeWordListVirtualizer(host) {
+    const virtualizer = wordListVirtualizer;
+    if (!virtualizer || !virtualizer.container.isConnected || (host && virtualizer.host !== host)) return;
+    virtualizer.paused = false;
+    if (!virtualizer.attached) {
+      window.addEventListener('scroll', virtualizer.onScroll, { passive: true });
+      window.addEventListener('resize', virtualizer.onResize, { passive: true });
+      virtualizer.attached = true;
+    }
+    scheduleWordListVirtualRender(virtualizer, true);
+  }
+
+  function pauseWordListVirtualizer() {
+    const virtualizer = wordListVirtualizer;
+    if (!virtualizer) return;
+    virtualizer.paused = true;
+    if (virtualizer.attached) {
+      window.removeEventListener('scroll', virtualizer.onScroll);
+      window.removeEventListener('resize', virtualizer.onResize);
+      virtualizer.attached = false;
+    }
+    if (virtualizer.frame) { cancelAnimationFrame(virtualizer.frame); virtualizer.frame = 0; }
   }
 
   function renderPractice() {
     const col = activeCollection();
-    const count = listEntries().filter(e=>!e.hidden).length;
+    const count = countListEntries();
     return `<div class="page-intro"><h1 class="page-heading">Alıştırmalar</h1><p class="page-subtitle">${escapeHTML(col?.name||'Kelime listen')} · ${count} kelime</p></div>
       <div class="practice-grid">${PRACTICES.map(p=>`<button class="practice-card ${p.color}" data-action="start-practice" data-mode="${p.id}"><span class="practice-title">${p.title}</span><span class="practice-icon">${icon(p.icon,54)}</span></button>`).join('')}</div>`;
   }
 
-  function getStreak(logs) {
-    const days = new Set(logs.filter(l=>(l.correct||0)+(l.wrong||0)>0).map(l=>l.date));
+  function getStreakFromDays(days) {
     let cursor = new Date(); cursor.setHours(0,0,0,0);
     if (!days.has(todayKey())) cursor.setDate(cursor.getDate()-1);
     let streak = 0;
@@ -291,14 +462,17 @@
     return streak;
   }
 
-  function renderCalendar() {
+  function renderCalendar(studied = null) {
     const d = state.calendarDate;
     const year = d.getFullYear(), month = d.getMonth();
     const first = new Date(year, month, 1);
     const startOffset = (first.getDay()+6)%7;
     const daysInMonth = new Date(year,month+1,0).getDate();
     const prevDays = new Date(year,month,0).getDate();
-    const studied = new Set(state.logs.filter(l=>l.collectionId===state.activeCollectionId && (l.correct+l.wrong)>0).map(l=>l.date));
+    if (!studied) {
+      studied = new Set();
+      for (const log of state.logs) if (log.collectionId===state.activeCollectionId && (log.correct||0)+(log.wrong||0)>0) studied.add(log.date);
+    }
     let days = '';
     ['P','S','Ç','P','C','C','P'].forEach(x=>days += `<div class="calendar-day-label">${x}</div>`);
     for (let i=0;i<42;i++) {
@@ -314,25 +488,34 @@
   }
 
   function renderStats() {
-    const entries = listEntries().filter(e=>!e.hidden);
-    const learned = entries.filter(e=>e.status==='learned').length;
-    const hard = entries.filter(e=>e.status==='hard').length;
-    const ratio = entries.length ? Math.round(learned/entries.length*100) : 0;
-    const logs = state.logs.filter(l=>l.collectionId===state.activeCollectionId);
-    const streak = getStreak(logs);
-    const totalCorrect = logs.reduce((s,l)=>s+l.correct,0);
-    const totalWrong = logs.reduce((s,l)=>s+l.wrong,0);
-    const xp = logs.reduce((s,l)=>s+l.xp,0);
+    let totalEntries = 0, learned = 0, hard = 0;
+    for (const entry of listEntries()) {
+      if (entry.hidden) continue;
+      totalEntries++;
+      if (entry.status==='learned') learned++;
+      if (entry.status==='hard') hard++;
+    }
+    const ratio = totalEntries ? Math.round(learned/totalEntries*100) : 0;
+    let totalCorrect = 0, totalWrong = 0, xp = 0;
+    const studiedDays = new Set();
+    for (const log of state.logs) {
+      if (log.collectionId!==state.activeCollectionId) continue;
+      totalCorrect += Number(log.correct||0);
+      totalWrong += Number(log.wrong||0);
+      xp += Number(log.xp||0);
+      if ((log.correct||0)+(log.wrong||0)>0) studiedDays.add(log.date);
+    }
+    const streak = getStreakFromDays(studiedDays);
     return `<h1 class="page-heading">İstatistikler</h1>
       <div class="muted-small" style="margin:-12px 3px 20px">${escapeHTML(activeCollection()?.name||'VocaDil')}</div>
       <div class="stats-grid">
         <div class="stat-card green"><div class="stat-label">Öğrenme Oranı</div><div class="stat-value">${ratio}<small style="font-size:16px">%</small></div><div class="learning-meter"><span style="width:${ratio}%"></span></div></div>
         <div style="display:grid;gap:12px"><div class="stat-card blue"><div class="stat-label">⚡ Günlük Seri</div><div class="stat-value">${streak}</div></div><div class="stat-card"><div class="stat-label">▤ Öğrenilen Kelime</div><div class="stat-value">${learned}</div></div></div>
       </div>
-      ${renderCalendar()}
+      ${renderCalendar(studiedDays)}
       <h2 class="section-title">Genel Bakış</h2>
       <div class="stats-grid">
-        <div class="stat-card"><div class="stat-label">Toplam Kelime</div><div class="stat-value">${entries.length}</div></div>
+        <div class="stat-card"><div class="stat-label">Toplam Kelime</div><div class="stat-value">${totalEntries}</div></div>
         <div class="stat-card"><div class="stat-label">Zor Kelime</div><div class="stat-value">${hard}</div></div>
         <div class="stat-card"><div class="stat-label">Doğru Cevap</div><div class="stat-value">${totalCorrect}</div></div>
         <div class="stat-card"><div class="stat-label">Yanlış Cevap</div><div class="stat-value">${totalWrong}</div></div>
@@ -355,35 +538,104 @@
       </div>`;
   }
 
-  function render() {
+  function applyTabState() {
     document.body.classList.remove('in-practice','in-match-practice');
     document.body.classList.toggle('on-practice-tab', state.tab === 'practice');
-    updateHeader();
-    const main = $('#main-content');
-    if (state.tab === 'words') main.innerHTML = renderWords();
-    else if (state.tab === 'practice') main.innerHTML = renderPractice();
-    else if (state.tab === 'stats') main.innerHTML = renderStats();
-    else main.innerHTML = renderProfile();
-    setupWordListProgressiveRender();
-    if (state.navTransition) {
-      // A gentle native-like page entrance: short fade plus only a few vertical pixels.
-      // No horizontal movement, blur, or layout animation is used.
-      const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-      if (!reduceMotion && typeof main.animate === 'function') {
-        main.getAnimations?.().forEach(animation => animation.cancel());
-        main.animate([
-          { opacity: .72, transform: 'translate3d(0,7px,0)' },
-          { opacity: 1, transform: 'translate3d(0,0,0)' }
-        ], {
-          duration: 360,
-          easing: 'cubic-bezier(.22,.61,.36,1)',
-          fill: 'none'
-        });
-      }
-      state.navTransition = null;
-    }
     document.body.classList.toggle('light', state.settings.theme === 'light');
+    updateHeader();
     syncSystemThemeColor(state.settings.theme);
+  }
+
+  function animateTabChange(main) {
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduceMotion || typeof main.animate !== 'function') return;
+    main.animate([{ opacity: .84 }, { opacity: 1 }], {
+      duration: 180,
+      easing: 'cubic-bezier(.22,.61,.36,1)',
+      fill: 'none'
+    });
+  }
+
+  function renderTabContent(tab, host) {
+    if (tab === 'words') host.innerHTML = renderWords();
+    else if (tab === 'practice') host.innerHTML = renderPractice();
+    else if (tab === 'stats') host.innerHTML = renderStats();
+    else host.innerHTML = renderProfile();
+    host.dataset.rendered = 'true';
+  }
+
+  function scheduleTabPrewarm() {
+    if (tabPrewarmScheduled) return;
+    tabPrewarmScheduled = true;
+    const warm = () => {
+      tabPrewarmScheduled = false;
+      for (const tab of ['practice','stats','profile']) {
+        if (tab === state.tab) continue;
+        const existing = tabViewCache.get(tab);
+        if (existing?.dataset.rendered === 'true') continue;
+        const view = getTabView(tab);
+        view.hidden = true;
+        renderTabContent(tab, view);
+        view.hidden = true;
+      }
+    };
+    if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(warm, { timeout: 1400 });
+    else window.setTimeout(warm, 650);
+  }
+
+  function renderActiveTab() {
+    // Data or display changes invalidate inactive views so a return never shows stale content.
+    disposeWordListVirtualizer();
+    for (const [tab, view] of tabViewCache) {
+      if (tab !== state.tab) {
+        view.remove();
+        tabViewCache.delete(tab);
+        tabScrollCache.delete(tab);
+      }
+    }
+    const host = getTabView(state.tab);
+    host.hidden = false;
+    renderTabContent(state.tab, host);
+    if (state.tab === 'words') setupWordListVirtualizer(host);
+    applyTabState();
+    if (state.navTransition) animateTabChange($('#main-content'));
+    state.navTransition = null;
+    scheduleTabPrewarm();
+  }
+
+  function render() {
+    renderActiveTab();
+  }
+
+  function navigateTab(nextTab) {
+    if (!nextTab || nextTab === state.tab || state.practice) return;
+    const previousTab = state.tab;
+    const previousView = getTabView(previousTab);
+    if (previousTab === 'words') pauseWordListVirtualizer();
+    tabScrollCache.set(previousTab, window.scrollY);
+    previousView.hidden = true;
+
+    const order = { words:0, practice:1, stats:2, profile:3 };
+    state.tab = nextTab;
+    state.navTransition = (order[nextTab] ?? 0) < (order[previousTab] ?? 0) ? 'back' : 'forward';
+    state.practice = null;
+
+    const targetView = getTabView(nextTab);
+    targetView.hidden = false;
+    const needsWordListSetup = nextTab === 'words' && targetView.dataset.rendered !== 'true';
+    if (targetView.dataset.rendered !== 'true') renderTabContent(nextTab, targetView);
+    applyTabState();
+    animateTabChange($('#main-content'));
+    state.navTransition = null;
+
+    const restoreScroll = tabScrollCache.get(nextTab) || 0;
+    requestAnimationFrame(() => {
+      window.scrollTo(0, restoreScroll);
+      if (nextTab === 'words') requestAnimationFrame(() => {
+        if (needsWordListSetup) setupWordListVirtualizer(targetView);
+        else resumeWordListVirtualizer(targetView);
+      });
+    });
   }
 
   function colorPalette(selected) {
@@ -582,6 +834,7 @@
   async function refreshData() {
     const [collections,entries,logs,settings] = await Promise.all([DB.getAll('collections'),DB.getAll('entries'),DB.getAll('logs'),DB.getSettings()]);
     state.collections=collections; state.entries=entries; state.logs=logs; state.settings={...state.settings,...settings};
+    rebuildEntryIndex();
     if (!state.collections.some(c=>c.id===state.activeCollectionId)) state.activeCollectionId=state.collections[0]?.id || 'default-collection';
     if (state.practice) renderPracticeSession(); else render();
   }
@@ -646,7 +899,7 @@
       return `<button class="match-tile match-meaning ${matched?'is-matched':''} ${selected?'is-selected':''} ${mismatch?'is-mismatch':''}" data-action="match-select" data-side="meaning" data-id="${escapeHTML(item.id)}" ${matched||p.answerBusy||p.matchResolving?'disabled':''} aria-pressed="${selected}">${escapeHTML(item.meaning)}${matched?`<span class="match-tick">${icon('check',16)}</span>`:''}</button>`;
     }).join('');
     const footer = complete ? `<div class="match-round-complete"><button class="primary-button" data-action="${finalRound?'finish-match':'match-next-round'}">Devam</button></div>` : '';
-    $('#main-content').innerHTML = `${practiceTop(p,p.words.length)}<section class="practice-workspace match-workspace"><div class="practice-mode-label">${icon('puzzle',18)} Kelime Eşleştirme</div><div class="match-board"><div class="match-column" role="group" aria-label="İngilizce kelimeler">${wordTiles}</div><div class="match-column" role="group" aria-label="Türkçe karşılıklar">${meaningTiles}</div></div>${footer}</section>`;
+    activePageHost().innerHTML = `${practiceTop(p,p.words.length)}<section class="practice-workspace match-workspace"><div class="practice-mode-label">${icon('puzzle',18)} Kelime Eşleştirme</div><div class="match-board"><div class="match-column" role="group" aria-label="İngilizce kelimeler">${wordTiles}</div><div class="match-column" role="group" aria-label="Türkçe karşılıklar">${meaningTiles}</div></div>${footer}</section>`;
   }
 
   function renderPracticeSession() {
@@ -654,7 +907,7 @@
     document.body.classList.add('in-practice');
     document.body.classList.toggle('in-match-practice', p.mode==='match');
     updateHeader();
-    const main=$('#main-content');
+    const main=activePageHost();
     if (p.mode==='match') { renderMatchSession(p); return; }
     const entry=p.words[p.index];
     if (!entry) { finishPractice(); return; }
@@ -729,7 +982,7 @@
       <img src="./icons/icon-192.png" alt="VocaDil" class="about-icon">
       <h2>VocaDil</h2>
       <p class="about-credit">Developed by Emircan for Yaren <span>❤️</span></p>
-      <div class="about-version">v1.4</div>
+      <div class="about-version">v1.5</div>
     </div>`,{sheet:true,extraClass:'about-modal'});
   }
 
@@ -1159,11 +1412,22 @@
     if (event.target.closest('#header-settings')) {openListSettings();return;}
     if (event.target.closest('#header-search')) {state.searchOpen=!state.searchOpen;if(!state.searchOpen)state.search='';render();$('#word-search')?.focus();return;}
     const nav=event.target.closest('[data-tab]');
-    if(nav){const order={words:0,practice:1,stats:2,profile:3};const previous=state.tab;state.tab=nav.dataset.tab;state.navTransition=(order[state.tab]??0)<(order[previous]??0)?'back':'forward';state.practice=null;render();return;}
+    if(nav){navigateTab(nav.dataset.tab);return;}
   });
 
   document.addEventListener('input', (event) => {
-    if(event.target.id==='word-search'){state.search=event.target.value;const pos=event.target.selectionStart;render();const field=$('#word-search');field?.focus();field?.setSelectionRange(pos,pos);}
+    if(event.target.id==='word-search'){
+      state.search=event.target.value;
+      const pos=event.target.selectionStart;
+      clearTimeout(searchRenderTimer);
+      searchRenderTimer=setTimeout(()=>{
+        window.scrollTo(0, 0);
+        render();
+        const field=$('#word-search');
+        field?.focus();
+        field?.setSelectionRange(pos,pos);
+      },90);
+    }
     if(event.target.name==='word' && event.target.form?.id==='word-form') updateWordDuplicateHint(event.target.form);
   });
 
@@ -1275,6 +1539,7 @@
       }
       const [collections,entries,logs,settings]=await Promise.all([DB.getAll('collections'),DB.getAll('entries'),DB.getAll('logs'),DB.getSettings()]);
       state.collections=collections;state.entries=entries;state.logs=logs;state.settings=settings;state.activeCollectionId=settings.activeCollectionId||collections[0]?.id;
+      rebuildEntryIndex();
       try { if(navigator.storage?.persist) await navigator.storage.persist(); } catch(e) {}
       $('#app').hidden=false;
       render();
@@ -1299,7 +1564,7 @@
       console.error(error);
       $('#app').hidden=false;
       await hideBootSplash();
-      $('#main-content').innerHTML=`<div class="empty-state"><div class="empty-icon">!</div><h3>Uygulama başlatılamadı</h3><p>${escapeHTML(error.message)}<br>Safari'de bu site için JavaScript ve yerel depolama izinlerinin açık olduğunu kontrol et.</p></div>`;
+      activePageHost().innerHTML=`<div class="empty-state"><div class="empty-icon">!</div><h3>Uygulama başlatılamadı</h3><p>${escapeHTML(error.message)}<br>Safari'de bu site için JavaScript ve yerel depolama izinlerinin açık olduğunu kontrol et.</p></div>`;
     }
   }
 

@@ -1,4 +1,24 @@
-# VocaDil v1.4 — iPhone ve iPad PWA
+# VocaDil v1.5 — iPhone ve iPad PWA
+
+## v1.5 — sekme geçişleri ve büyük liste performansı
+
+- Defter, Alıştırma, İstatistik ve Profil sayfalarının DOM ağaçları sekmeler arasında korunur. Sekme değiştirirken mevcut sayfa silinip yeniden oluşturulmaz; aktif olmayan sayfalar `display:none` ile çizim ağacından çıkarılır. Böylece binlerce kelimelik listeyi her geçişte söküp yeniden kurma maliyeti kaldırılır.
+- Bir veri veya görünüm değişikliği olduğunda etkin olmayan sayfa ağaçları temizlenir ve sonraki açılışta güncel durumdan yeniden oluşturulur. Bu, eski içerik gösterilmesini önler. İlk ekran çizildikten sonra Alıştırma, İstatistik ve Profil sayfaları tarayıcı boşta kaldığında gizli olarak önceden hazırlanır; ilk ziyaretin DOM oluşturma maliyeti kullanıcı etkileşimi sırasında oluşmaz.
+- Sekmeler arasında gezinirken her sekmenin kaydırma konumu korunur; Defter'e geri dönüldüğünde aynı kelime satırları ve mevcut liste konumu geri yüklenir.
+- Koleksiyon kelimeleri, veri yüklenirken bir kez liste bazında indekslenir. Liste sayımları tekrar tekrar tüm kayıtları filtrelemek yerine indeks özeti üzerinden alınır.
+- İstatistik sayfasındaki kelime ve çalışma kayıtları tek geçişte özetlenir; aynı çalışma günleri takvim ve günlük seri için tekrar hesaplanmaz.
+- Kelime listesi v1.5'te gerçek sanal kaydırma kullanır: yalnızca görünür alanın yaklaşık 640 px çevresindeki satırlar DOM'da tutulur; üst/alt boşluk elemanları toplam kaydırma yüksekliğini korur. Satır yükseklikleri ölçülür ve kaydırma konumu sabitlenerek düzeltme yapılır. iPad'in daha geniş ekrandaki 9 px satır aralığı ile telefonların 3 px aralığı ayrı hesaplanır. İlk ve son kelimelere erişim korunur; satır tasarımı değiştirilmez.
+- Sabit sekme ikonlarının SVG içerikleri her geçişte yeniden yazılmaz. Sekme geçişi yalnızca kısa opacity animasyonu kullanır; renkler ve sayfa tasarımı korunur.
+- Arama yazımı 90 ms kısa aralıkla gruplanır; hızlı tuş girişlerinde liste gereksiz yere yeniden oluşturulmaz.
+- Görünen sürüm `v1.5`; Service Worker önbellek anahtarı `vocadil-shell-v1.5-navigation-render-optimization` olarak yenilendi.
+- IndexedDB adı/sürümü, tablo yapısı, kişisel veriler, başlangıç yedeği, CSV/JSON formatları, kelime durumları, istatistik/XP ve alıştırma puanlama kuralları değiştirilmedi.
+
+## v1.5 performans doğrulaması
+
+- Chromium tabanlı mobil görünüm testleri iPhone 12 (390×844), iPad (820×1180) ve küçük Android (360×640) ölçülerinde çalıştırıldı.
+- Testlerde 3.108 kelimelik sentetik koleksiyon, sekme geçişi, kaydırma konumunu geri yükleme, listenin ilk/orta/son kayıtlarına erişim, arama/temizleme, Hakkında panelini açıp kapatma, kart/quiz/eşleştirme akışları ve istatistik sayfası kontrol edildi.
+- 3.108 satırlık liste testinde ekranda cihaz ölçüsüne göre yaklaşık 15–22 kelime satırı tutulur; listenin ortasına, en altına ve en üstüne gidilebilir. Sekmeler arasında geçişte Defter sayfasının DOM ağacı ve kaydırma konumu korunur.
+- Bu testler gerçek iPhone/iPad cihazında FPS ölçümü yerine tarayıcı otomasyonudur. Fiziksel cihazdaki son his kontrolü ayrıca yapılmalıdır.
 
 ## v1.4 — alıştırma ekranı ve son arayüz düzeltmeleri
 
@@ -51,19 +71,19 @@ Proje, GitHub Actions + GitHub Pages akışını kullanır. `.github/workflows/d
 - Aktif liste adı tek satırda gösterilir. `Reading Passages 16` iPhone genişliğine uygun yazı ve başlık ölçüleriyle tam sığar; daha uzun adlar alanı taşırmaz.
 - Liste ayarları düğmesindeki simge, gönderilen örneğe benzer 10 dişli bir çark siluetiyle değiştirildi.
 - Alıştırmalar sayfasındaki `VOCADIL · STUDY` üst etiketi kaldırıldı.
-- Çok büyük kelime listelerinde ilk satırlar hızlıca gösterilir; sonraki satırlar kullanıcı alta yaklaşmadan 160 satırlık gruplar halinde önceden eklenir. Böylece özellikle 2.207 kelimelik İngilizce listesinde ilk açılış ve kaydırma yükü azaltılır.
+- v1.1–v1.4 sürümlerinde büyük listeler 160 satırlık progressive gruplarla ekleniyordu. v1.5 bu yöntemi, görünür aralığı DOM'da tutan gerçek sanal kaydırmayla değiştirdi; eski yöntemin sınırsız DOM biriktirmesi artık kullanılmıyor.
 - Bu arayüz ve performans iyileştirmeleri ilk olarak v1.1’de eklendi ve sonraki sürümlerde korunur.
 
 ## Verilerin korunması
 
-Kelime kayıtları `kelime-defterim-pwa` adlı mevcut IndexedDB veritabanında saklanır. Bu v1.4 güncellemesi veritabanını silmez veya yeniden oluşturmaz. `data/vocadil-initial-backup.json` başlangıç yedeği aynı kalır. Bir kez tamamlanmış aktarım yeniden çalıştırılmaz; temiz kurulumda aynı-liste birebir tekrarlar birleştirilerek içe alınır. Böylece kişisel kelime listeleri ve çalışma geçmişi korunur. Yine de güncellemeden önce uygulamadaki **Profil → Yedekle ve Geri Yükle → Yedek Oluştur** seçeneğiyle JSON yedeği alınması önerilir.
+Kelime kayıtları `kelime-defterim-pwa` adlı mevcut IndexedDB veritabanında saklanır. Bu v1.5 güncellemesi veritabanını silmez veya yeniden oluşturmaz. `data/vocadil-initial-backup.json` başlangıç yedeği aynı kalır. Bir kez tamamlanmış aktarım yeniden çalıştırılmaz; temiz kurulumda aynı-liste birebir tekrarlar birleştirilerek içe alınır. Böylece kişisel kelime listeleri ve çalışma geçmişi korunur. Yine de güncellemeden önce uygulamadaki **Profil → Yedekle ve Geri Yükle → Yedek Oluştur** seçeneğiyle JSON yedeği alınması önerilir.
 
 ## Güncelleme ve yayınlama
 
 1. ZIP'i geçici bir klasöre çıkartın.
 2. ZIP içindeki dosyaları mevcut yerel `VocaDil` repo klasörünün köküne kopyalayın ve aynı adlı dosyaların üzerine yazın.
 3. Yerel repodaki `.git` klasörünü silmeyin veya değiştirmeyin.
-4. GitHub Desktop'ta **Changes** listesini kontrol edin, `VocaDil v1.4 - practice polish and responsive finish controls` mesajıyla commit oluşturun.
+4. GitHub Desktop'ta **Changes** listesini kontrol edin, `VocaDil v1.5 - faster tab navigation and large-list rendering` mesajıyla commit oluşturun.
 5. **Push origin** yapın.
 6. GitHub → **Actions** bölümünde `VocaDil PWA Yayınla` işinin yeşil tik ile tamamlandığını doğrulayın.
 7. `https://emircanayd.github.io/VocaDil/` adresini iPhone/iPad Safari'de açın. Çevrimdışı kullanım için ilk açılışın internet bağlantısı açıkken tamamlanması gerekir.
