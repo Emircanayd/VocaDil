@@ -44,6 +44,10 @@
       if ('requestAnimationFrame' in window) start();
       else splash.classList.add('is-animating');
     })();
+    // Pause decorative heart animations whenever the PWA is not visible.
+    const syncVisibility = () => document.documentElement.classList.toggle('page-hidden', document.hidden);
+    document.addEventListener('visibilitychange', syncVisibility, { passive: true });
+    syncVisibility();
   </script>
 
   <div id="app" class="app-shell" hidden>

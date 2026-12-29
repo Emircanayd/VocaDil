@@ -234,6 +234,17 @@ button:active { transform: scale(.975); }
   42% { transform: scale(1.16); filter: drop-shadow(0 0 10px rgba(255,55,86,.82)) drop-shadow(0 0 20px rgba(226,28,65,.52)); }
   56% { transform: scale(1); filter: drop-shadow(0 0 5px rgba(255,58,88,.36)) drop-shadow(0 0 10px rgba(226,28,65,.20)); }
 }
+/* v1.6 — Decorative hearts run only while their surface is actually visible. */
+.boot-splash.is-leaving .splash-credit span {
+  animation-play-state: paused !important;
+  filter: none !important;
+}
+.page-hidden .splash-credit span,
+.page-hidden .about-credit span {
+  animation-play-state: paused !important;
+  filter: none !important;
+}
+
 
 .about-version { color: var(--muted-2); font-size: 12px; margin-top: 25px; letter-spacing: .05em; }
 
