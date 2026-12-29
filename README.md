@@ -1,3 +1,9 @@
+## v1.5 — Uygulama Hakkında kalp animasyonu düzeltmesi
+
+- Geliştirici bilgisinin sonundaki kalp emojisine ait `heart-pulse` animasyon anahtar kareleri eklendi. Kalp, önceki tasarım niyetindeki yumuşak çift atım ve hafif parlama hareketini sürdürür.
+- `prefers-reduced-motion` kullanan cihazlarda sistemin hareket azaltma tercihi korunur.
+- Bu düzeltme yalnızca Uygulama Hakkında bölümündeki kalp animasyonunu ve Service Worker önbellek anahtarını etkiler; performans optimizasyonları, sayfa görünümü ve uygulama verileri değiştirilmez.
+
 # VocaDil v1.5 — iPhone ve iPad PWA
 
 ## v1.5 — sekme geçişleri ve büyük liste performansı

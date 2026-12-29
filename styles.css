@@ -221,6 +221,14 @@ button:active { transform: scale(.975); }
 .about-panel h2 { margin: 4px 0 0; font-size: 27px; letter-spacing: -.03em; }
 .about-credit { margin: 0; color: var(--muted); font-size: 14px; }
 .about-credit span { display: inline-block; animation: heart-pulse 1.35s ease-in-out infinite; }
+@keyframes heart-pulse {
+  0%, 100% { transform: scale(1); filter: drop-shadow(0 0 0 rgba(255,100,130,0)); }
+  14% { transform: scale(1.22); filter: drop-shadow(0 0 7px rgba(255,100,130,.42)); }
+  28% { transform: scale(1); filter: drop-shadow(0 0 2px rgba(255,100,130,.16)); }
+  42% { transform: scale(1.16); filter: drop-shadow(0 0 6px rgba(255,100,130,.32)); }
+  56% { transform: scale(1); filter: drop-shadow(0 0 0 rgba(255,100,130,0)); }
+}
+
 .about-version { color: var(--muted-2); font-size: 12px; margin-top: 25px; letter-spacing: .05em; }
 
 .word-duplicate-hint {
