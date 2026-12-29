@@ -90,7 +90,7 @@
     'message-circle':'<path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8A8.5 8.5 0 0 1 8.7 3.9a8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5Z"/>',
     'headphones':'<path d="M3 14v-3a9 9 0 0 1 18 0v3"/><rect x="2" y="13" width="5" height="8" rx="2"/><rect x="17" y="13" width="5" height="8" rx="2"/>',
     'pen-line':'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L9 17l-4 1 1-4Z"/>',
-    'puzzle':'<path d="M19 13h-2a2 2 0 1 0-4 0v2h-2v-2a2 2 0 1 0-4 0H5v-3h2a2 2 0 1 0 0-4H5V4a2 2 0 0 1 2-2h3v2a2 2 0 1 0 4 0V2h3a2 2 0 0 1 2 2v3h-2a2 2 0 1 0 0 4h2v2Z"/><path d="M5 13v7a2 2 0 0 0 2 2h7v-2a2 2 0 1 0-4 0v2"/>',
+    'puzzle':'<path d="M4.2 4.2h4.4C7.2 2.8 7.8.8 12 .8s4.8 2 3.4 3.4h4.4A1.8 1.8 0 0 1 21.6 6v4.4c-2.2-1.2-4.8.4-4.8 3s2.6 4.2 4.8 3v4.4a1.8 1.8 0 0 1-1.8 1.8h-4.4c1.2-2.2-.4-4.8-3-4.8s-4.2 2.6-3 4.8H4.2a1.8 1.8 0 0 1-1.8-1.8v-4.4c2.2 1.2 4.8-.4 4.8-3s-2.6-4.2-4.8-3V6a1.8 1.8 0 0 1 1.8-1.8Z"/>',
     'award':'<circle cx="12" cy="8" r="6"/><path d="m8.2 13.5-1.2 8 5-3 5 3-1.2-8"/><path d="m9.5 8 1.7 1.7L14.8 6"/>',
     'star':'<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9L12 3Z"/>',
     'compass':'<circle cx="12" cy="12" r="10"/><path d="m16.2 7.8-2.7 5.7-5.7 2.7 2.7-5.7 5.7-2.7Z"/>',
@@ -729,7 +729,7 @@
       <img src="./icons/icon-192.png" alt="VocaDil" class="about-icon">
       <h2>VocaDil</h2>
       <p class="about-credit">Developed by Emircan for Yaren <span>❤️</span></p>
-      <div class="about-version">v1.3</div>
+      <div class="about-version">v1.4</div>
     </div>`,{sheet:true,extraClass:'about-modal'});
   }
 

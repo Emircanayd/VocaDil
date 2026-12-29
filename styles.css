@@ -807,3 +807,64 @@ body.light .flashcard::after { opacity: .12; }
   .practice-card:nth-child(3) { min-height: 112px; padding: 15px 17px; }
   .practice-card:nth-child(3) .practice-icon { width: 48px; height: 48px; border-radius: 15px; }
 }
+
+
+/* v1.4 — final practice controls, page scroll lock, and seamless About sheet. */
+.practice-head .finish-tool {
+  display:grid;
+  place-items:center;
+  align-content:center;
+  justify-content:center;
+  width:58px;
+  min-width:58px;
+  height:45px;
+  min-height:45px;
+  flex:0 0 58px;
+  box-sizing:border-box;
+  padding:0;
+  line-height:1;
+  text-align:center;
+  vertical-align:middle;
+}
+.in-match-practice .practice-head .finish-tool {
+  width:58px;
+  min-width:58px;
+  height:43px;
+  min-height:43px;
+  flex-basis:58px;
+}
+.match-round-complete { margin-top:clamp(5px,.8svh,8px); }
+
+/* The practice selector contains no content below its cards; keep the page still. */
+body.on-practice-tab:not(.in-practice) {
+  height:100svh;
+  overflow:hidden;
+  overscroll-behavior:none;
+}
+body.on-practice-tab:not(.in-practice) .app-shell {
+  height:100svh;
+  min-height:100svh;
+  overflow:hidden;
+}
+body.on-practice-tab:not(.in-practice) #main-content {
+  overflow:hidden;
+  overscroll-behavior:none;
+}
+@media (max-height:720px) {
+  body.on-practice-tab:not(.in-practice) .main-content { padding-bottom:10px; }
+  body.on-practice-tab:not(.in-practice) .page-intro { margin-bottom:16px; }
+  body.on-practice-tab:not(.in-practice) .practice-grid { gap:10px; }
+  body.on-practice-tab:not(.in-practice) .practice-card { min-height:clamp(138px,26svh,168px); }
+}
+
+/* Keep the About sheet's header and content on one uninterrupted gradient surface. */
+.modal.about-modal .modal-header,
+.modal.about-modal .modal-body {
+  background:transparent !important;
+  box-shadow:none;
+}
+.modal.about-modal .modal-header {
+  border-bottom:0;
+  backdrop-filter:none;
+}
+.modal.about-modal .modal-body { background-color:transparent; }

@@ -1,5 +1,5 @@
 /* VocaDil offline shell. The IndexedDB name stays compatible with the earlier Kelime Defterim PWA. */
-const CACHE_NAME = 'vocadil-shell-v1.3-bookflip-match-fit-about-blend';
+const CACHE_NAME = 'vocadil-shell-v1.4-match-spacing-scroll-lock-puzzle-about';
 const APP_SHELL = [
   './',
   './index.html',
