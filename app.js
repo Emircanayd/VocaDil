@@ -982,7 +982,7 @@
       <img src="./icons/icon-192.png" alt="VocaDil" class="about-icon">
       <h2>VocaDil</h2>
       <p class="about-credit">Developed by Emircan for Yaren <span>❤️</span></p>
-      <div class="about-version">v1.5</div>
+      <div class="about-version">v1.6</div>
     </div>`,{sheet:true,extraClass:'about-modal'});
   }
 

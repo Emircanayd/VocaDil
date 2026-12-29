@@ -1,10 +1,21 @@
+# VocaDil v1.6 — iPhone ve iPad PWA
+
+## v1.6 — açılış ve Uygulama Hakkında kalp animasyonu
+
+- Açılış ekranındaki geliştirici satırındaki ❤️ emojisi de Uygulama Hakkında bölümündekiyle aynı yumuşak çift atım animasyonunu kullanır.
+- Her iki ekrandaki kalp çevresine daha belirgin, çok katmanlı kırmızı ışık yansıması eklendi; hareket ve parlama mevcut mavi/teal/mor arka plan atmosferini bastırmaz.
+- Açılış ekranı kitap sayfası çevirme animasyonu, uygulama düzeni ve v1.5 performans optimizasyonları korunur.
+- `prefers-reduced-motion` tercihi etkin cihazlarda kalp hareketi durur; statik kırmızı yansıma kalır.
+- Açılış ve Uygulama Hakkında sürüm etiketleri `v1.6` olarak güncellendi. Service Worker önbellek anahtarı `vocadil-shell-v1.6-dual-heart-red-reflections` oldu.
+- IndexedDB, kelime listeleri, çalışma geçmişi, puanlama, başlangıç yedeği ve GitHub Pages yayınlama yöntemi değiştirilmedi.
+
 ## v1.5 — Uygulama Hakkında kalp animasyonu düzeltmesi
 
 - Geliştirici bilgisinin sonundaki kalp emojisine ait `heart-pulse` animasyon anahtar kareleri eklendi. Kalp, önceki tasarım niyetindeki yumuşak çift atım ve hafif parlama hareketini sürdürür.
 - `prefers-reduced-motion` kullanan cihazlarda sistemin hareket azaltma tercihi korunur.
 - Bu düzeltme yalnızca Uygulama Hakkında bölümündeki kalp animasyonunu ve Service Worker önbellek anahtarını etkiler; performans optimizasyonları, sayfa görünümü ve uygulama verileri değiştirilmez.
 
-# VocaDil v1.5 — iPhone ve iPad PWA
+# Önceki sürüm notları
 
 ## v1.5 — sekme geçişleri ve büyük liste performansı
 
