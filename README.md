@@ -1,3 +1,10 @@
+## v1.7 — PWA uygulama simgesi
+
+- Uygulama simgesi, dış çerçevesiz mor arka plan ve açık kitap sembolüyle yenilendi.
+- PWA simgeleri 192×192, 512×512 ve 180×180 Apple Touch Icon boyutlarında aynı görselden üretildi.
+- Açılış ve Uygulama Hakkında sürüm etiketleri `v1.7` olarak güncellendi. Service Worker önbellek anahtarı `vocadil-shell-v1.7-app-icon` oldu.
+- Bu sürümde yalnızca simge ve sürüm/önbellek tanımları değiştirildi; uygulama işlevleri, IndexedDB, kelime kayıtları, çalışma geçmişi ve GitHub Pages workflow'u korundu.
+
 ## v1.6 — kalp animasyonu görünürlük kontrolü
 
 - Açılış ekranı kapanmaya başladığı anda açılış kalbinin animasyonu durdurulur; splash DOM'dan kaldırılana kadar görünmeyen animasyon çalışmaz.
@@ -5,7 +12,7 @@
 - Hakkında penceresi kapatıldığında içeriği DOM'dan kaldırıldığı için kalp animasyonu tamamen sonlanır.
 - Uygulama sürümü v1.6 olarak kalır; IndexedDB ve kullanıcı verileri değişmez.
 
-# VocaDil v1.6 — iPhone ve iPad PWA
+# VocaDil v1.7 — iPhone ve iPad PWA
 
 ## v1.6 — açılış ve Uygulama Hakkında kalp animasyonu
 
